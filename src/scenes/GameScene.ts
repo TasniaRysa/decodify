@@ -315,6 +315,17 @@ export class GameScene extends Phaser.Scene {
   }
 
   private bindKeys(): void {
+    // Test shortcut: unlock only the next level without completing this one.
+    this.input.keyboard?.on('keydown-U', () => {
+      const next = nextLevel(this.levelDef.id);
+      if (!next) {
+        bus.emit('toast', { text: 'This is the final level.' });
+        return;
+      }
+      save.unlock(next.id);
+      bus.emit('toast', { text: `TEST UNLOCK: ${next.id} is now unlocked. Return to Level Select to play it.` });
+    });
+
     this.input.keyboard?.on('keydown-ESC', () => this.pauseGame());
     this.input.keyboard?.on('keydown-P', () => this.pauseGame());
     this.input.keyboard?.on('keydown-R', () => {
