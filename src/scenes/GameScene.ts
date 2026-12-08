@@ -1,3 +1,4 @@
+
 import Phaser from 'phaser';
 import { DEPTH, GAME, SCENES } from '@/config/game';
 import { TUNING } from '@/config/physics';
@@ -22,6 +23,7 @@ import type { Player } from '@/entities/Player';
 import type { EnemyProjectile } from '@/entities/Projectile';
 import type { SpaceRock } from '@/entities/SpaceRock';
 import type { Spring } from '@/entities/Spring';
+import { DragonFlyby } from '@/entities/DragonFlyby';
 import { DragonBoss } from '@/entities/bosses/DragonBoss';
 import { VolcanoMan } from '@/entities/bosses/VolcanoMan';
 import { getLevel, nextLevel } from '@/levels/worlds';
@@ -51,6 +53,8 @@ export interface WorldGroups {
 
 interface GameSceneData {
   levelId?: string;
+  /** Restarts and respawns skip the "how to clear this level" pop-up. */
+  skipBriefing?: boolean;
 }
 
 export class GameScene extends Phaser.Scene {
@@ -59,12 +63,18 @@ export class GameScene extends Phaser.Scene {
   player!: Player;
   levelDef!: LevelDef;
 
+  /** True while the pre-level instruction pop-up is open (the game is paused). */
+  briefingOpen = false;
+
   private finished = false;
   private dying = false;
   private tuning?: TuningPanel;
   private checkpointSystem = new CheckpointSystem();
   private startPos = { x: 64, y: 300 };
   private platformPrev = new Map<MovingPlatform, { x: number; y: number }>();
+
+  // Dragon flyby: only one appearance per run in Levels 1-1 and 1-2.
+  private dragonFlybyTriggered = false;
 
   constructor() {
     super(SCENES.GAME);
@@ -81,6 +91,7 @@ export class GameScene extends Phaser.Scene {
     this.levelDef = def;
     this.finished = false;
     this.dying = false;
+    this.dragonFlybyTriggered = false;
     this.platformPrev.clear();
     this.checkpointSystem.clear();
     gameState.startLevel(def.id);
@@ -131,6 +142,15 @@ export class GameScene extends Phaser.Scene {
     this.bindKeys();
     this.triggerAiRefresh('level:start');
 
+    // Show the "how to clear this level" pop-up before the player can move.
+    this.briefingOpen = false;
+    if (!data.skipBriefing) {
+      this.briefingOpen = true;
+      this.scene.launch(SCENES.BRIEFING, { levelId: def.id });
+      this.scene.bringToTop(SCENES.BRIEFING);
+      this.scene.pause();
+    }
+
     this.events.once('shutdown', () => {
       this.scene.stop(SCENES.HUD);
       this.tuning?.destroy();
@@ -149,10 +169,44 @@ export class GameScene extends Phaser.Scene {
     this.player.update(time, delta);
     this.carryRiders();
 
+    // Trigger the one-time dragon flyby at 50% progress in Levels 1-1 and 1-2.
+    this.checkDragonFlybyProgress();
+
     if (this.player.y > this.level.heightPx + 120) {
       this.triggerReaction('player:pit', this.player.x, this.player.y);
       this.respawnPlayer();
     }
+  }
+
+  /**
+   * Checks the player's horizontal progress through the level.
+   * The dragon appears once when the player reaches the halfway point.
+   */
+  private checkDragonFlybyProgress(): void {
+    if (this.dragonFlybyTriggered) return;
+
+    if (this.levelDef.id !== '1-1' && this.levelDef.id !== '1-2') return;
+
+    const levelEndX = this.level.widthPx;
+    const halfwayX = this.startPos.x + (levelEndX - this.startPos.x) * 0.5;
+
+    if (this.player.x < halfwayX) return;
+
+    this.dragonFlybyTriggered = true;
+    this.triggerDragonFlyby();
+  }
+
+  /**
+   * Creates the visual flyby and displays the dragon's tantrum dialogue
+   * through the existing HUD speech bubble.
+   */
+  private triggerDragonFlyby(): void {
+    new DragonFlyby(this);
+
+    bus.emit('topdragon:speak', {
+      line: "YOU THINK YOU CAN JUST WALK AWAY?! THIS VILLAGE IS MINE!",
+      mood: 'taunt',
+    });
   }
 
   /* ------------------------------------------------------------- setup */
@@ -250,9 +304,9 @@ export class GameScene extends Phaser.Scene {
     this.input.keyboard?.on('keydown-ESC', () => this.pauseGame());
     this.input.keyboard?.on('keydown-P', () => this.pauseGame());
     this.input.keyboard?.on('keydown-R', () => {
-      if (!this.finished) {
+      if (!this.finished && !this.briefingOpen) {
         this.checkpointSystem.clear();
-        this.scene.restart({ levelId: this.levelDef.id });
+        this.scene.restart({ levelId: this.levelDef.id, skipBriefing: true });
       }
     });
     this.input.keyboard?.on('keydown-BACKTICK', () => {
@@ -279,21 +333,14 @@ export class GameScene extends Phaser.Scene {
       }
     }
 
-       for (const child of [...this.groups.bosses.getChildren()]) {
+    for (const child of [...this.groups.bosses.getChildren()]) {
       if (child instanceof DragonBoss && child.alive) {
-        // Rectangle overlap: sword box vs. the dragon's actual hitbox (+ small grace padding)
-        const b = child.body;
-        const pad = 10;
-        const hit =
-          px + halfW >= b.left - pad &&
-          px - halfW <= b.right + pad &&
-          py + halfH >= b.top - pad &&
-          py - halfH <= b.bottom + pad;
-
-        if (hit && child.takeSwordHit(px, time)) {
-          this.burstEffect(child.x, child.y, 0xffd166, 12);
-          this.cameras.main.shake(110, 0.006);
-          this.triggerReaction('boss:hit', child.x, child.y);
+        if (Math.abs(child.x - px) <= halfW + 24 && Math.abs(child.y - py) <= halfH + 20) {
+          if (child.takeSwordHit(px, time)) {
+            this.burstEffect(child.x, child.y, 0xffd166, 12);
+            this.cameras.main.shake(110, 0.006);
+            this.triggerReaction('boss:hit', child.x, child.y);
+          }
         }
       }
     }
@@ -555,7 +602,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private pauseGame(): void {
-    if (this.finished || this.dying) return;
+    if (this.finished || this.dying || this.briefingOpen) return;
     this.scene.pause();
     this.scene.launch(SCENES.PAUSE, { levelId: this.levelDef.id });
   }
