@@ -1168,18 +1168,18 @@ export function createGameTextures(scene: Phaser.Scene): void {
   makeCanvas(scene, TEX.hero, HERO_FRAME_SIZE * HERO_FRAME_COUNT, HERO_FRAME_SIZE, drawHero);
   addStripFrames(scene, TEX.hero, HERO_FRAME_COUNT, HERO_FRAME_SIZE);
 
-  makeCanvas(scene, TEX.walker, 64, 32, (ctx) =>
-    drawGreenSerpentSprite(ctx),
-  );
-  addStripFrames(scene, TEX.walker, 2, 32);
+  // Sky enemy: large green serpent, with two 64x64 animation frames.
+  makeCanvas(scene, TEX.walker, 128, 64, drawDragonBoss);
+  addStripFrames(scene, TEX.walker, 2, 64);
 
   makeCanvas(scene, TEX.purpleDragon, 64, 32, (ctx) =>
     drawDragonSprite(ctx, '#8f5cf7', '#d8b4fe', '#6d28d9', false),
   );
   addStripFrames(scene, TEX.purpleDragon, 2, 32);
 
+  // Ground enemy: keep the original red dragon sprite.
   makeCanvas(scene, TEX.redDragon, 64, 32, (ctx) =>
-    drawGreenSerpentSprite(ctx),
+    drawDragonSprite(ctx, '#ef476f', '#ffb4a2', '#9d0208', true),
   );
   addStripFrames(scene, TEX.redDragon, 2, 32);
 

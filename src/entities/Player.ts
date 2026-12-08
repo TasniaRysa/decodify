@@ -91,8 +91,9 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     weapon.setFlipX(f < 0);
     weapon.setOrigin(f < 0 ? 1 - WEAPON_GRIP_X : WEAPON_GRIP_X, 0.5);
     weapon.setPosition(this.x + f * (isGun ? 6 - kick : 7), this.y + 3 + bob);
-    // Idle sword is held up and forward so it reads clearly; the gun points ahead.
-    const base = isGun ? 0 : -50;
+    // Tilt the gravity gun toward the selected eight-way aim direction.
+    const aim = input.aimVector(f);
+    const base = isGun ? (Math.atan2(aim.y, Math.abs(aim.x)) * 180) / Math.PI : -50;
     const angle = isGun ? base : base + this.swingAngle;
     weapon.setAngle(f < 0 ? -angle : angle);
   }
@@ -263,7 +264,8 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       onComplete: () => beam.destroy(),
     });
 
-    rock.throwInDirection(this.facing);
+    const aim = input.aimVector(this.facing);
+    rock.throwInDirection(aim.x, aim.y);
   }
 
   /** A stomp bounce. Refills the jump so chaining feels good. */
