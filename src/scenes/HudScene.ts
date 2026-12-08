@@ -55,6 +55,11 @@ export class HudScene extends Phaser.Scene {
       .setScrollFactor(0)
       .setDepth(DEPTH.hud - 1);
 
+    this.add.rectangle(0, 49, GAME.WIDTH, 1, 0xe8bd76, 0.42).setScrollFactor(0).setDepth(DEPTH.hud - 1);
+    this.add.rectangle(88, 25, 152, 34, 0x151d28, 0.86).setStrokeStyle(1, 0xffffff, 0.12).setScrollFactor(0).setDepth(DEPTH.hud - 1);
+    this.add.rectangle(244, 25, 132, 34, 0x151d28, 0.86).setStrokeStyle(1, 0x64dfdf, 0.22).setScrollFactor(0).setDepth(DEPTH.hud - 1);
+    this.add.rectangle(847, 25, 76, 34, 0x151d28, 0.86).setStrokeStyle(1, 0xef718d, 0.22).setScrollFactor(0).setDepth(DEPTH.hud - 1);
+
     // Coins
     this.add.image(26, 25, TEX.coin).setScrollFactor(0).setDepth(DEPTH.hud);
     this.coinsText = this.add
@@ -87,9 +92,9 @@ export class HudScene extends Phaser.Scene {
     // Level title center
     this.add
       .text(GAME.WIDTH / 2, 16, level?.name ?? '', {
-        fontFamily: GAME.FONT,
-        fontSize: '16px',
-        color: '#ffffff',
+        fontFamily: 'MedievalSharp, Georgia, serif',
+        fontSize: '17px',
+        color: '#f3dfbf',
       })
       .setOrigin(0.5, 0)
       .setDepth(DEPTH.hud)
@@ -142,12 +147,12 @@ export class HudScene extends Phaser.Scene {
 
     // Boss health bar (hidden unless boss fight active)
     this.bossBarBg = this.add
-      .rectangle(GAME.WIDTH / 2, 66, 300, 14, 0x0b1220, 0.85)
-      .setStrokeStyle(1.5, 0xffffff, 0.45)
+      .rectangle(GAME.WIDTH / 2, 66, 300, 18, 0x11151e, 0.94)
+      .setStrokeStyle(1.5, 0xe8bd76, 0.65)
       .setDepth(DEPTH.hud)
       .setVisible(false);
     this.bossBarFill = this.add
-      .rectangle(GAME.WIDTH / 2 - 148, 66, 296, 10, 0xef4444, 1)
+      .rectangle(GAME.WIDTH / 2 - 148, 66, 296, 12, 0xef6a4c, 1)
       .setOrigin(0, 0.5)
       .setDepth(DEPTH.hud + 1)
       .setVisible(false);
@@ -155,7 +160,7 @@ export class HudScene extends Phaser.Scene {
       .text(GAME.WIDTH / 2, 54, '', {
         fontFamily: GAME.MONO,
         fontSize: '11px',
-        color: '#ffd166',
+        color: '#ffe5bc',
       })
       .setOrigin(0.5, 1)
       .setDepth(DEPTH.hud + 1)

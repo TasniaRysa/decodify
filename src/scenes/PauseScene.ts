@@ -24,14 +24,27 @@ export class PauseScene extends Phaser.Scene {
       .setScrollFactor(0)
       .setDepth(DEPTH.overlay - 1);
 
+    const panel = this.add.rectangle(GAME.WIDTH / 2, 270, 500, 380, 0x101722, 0.97)
+      .setStrokeStyle(2, 0xe8bd76, 0.72)
+      .setDepth(DEPTH.overlay - 0.5);
+    this.add.rectangle(GAME.WIDTH / 2, 270, 488, 368, 0x000000, 0)
+      .setStrokeStyle(1, 0xffffff, 0.12)
+      .setDepth(DEPTH.overlay - 0.4);
+    const frame = this.add.graphics().setDepth(DEPTH.overlay - 0.3);
+    frame.lineStyle(1, 0xd9784b, 0.5);
+    frame.lineBetween(275, 145, 685, 145);
+    frame.lineBetween(275, 207, 685, 207);
+    frame.lineBetween(275, 378, 685, 378);
+    panel.setScrollFactor(0);
+
     this.add
       .text(GAME.WIDTH / 2, 114, 'PAUSED', {
-        fontFamily: GAME.FONT,
+        fontFamily: 'MedievalSharp, Georgia, serif',
         fontSize: '52px',
         fontStyle: 'bold',
-        color: '#ffffff',
+        color: '#f3dfbf',
         stroke: '#0b1220',
-        strokeThickness: 8,
+        strokeThickness: 6,
       })
       .setOrigin(0.5)
       .setDepth(DEPTH.overlay);

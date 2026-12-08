@@ -65,7 +65,7 @@ Collect all five diamonds—one in each level—to earn the Perfect Restore endi
 
 Press `C` or `K` while holding a direction. Left/right throws horizontally, up/down throws vertically, and a horizontal plus vertical direction throws diagonally. `Numpad 8` and `Numpad 2` let you aim straight up or down without jumping. The gun pulls the nearest ready Space Rock within range. Rocks return to their anchors after three seconds.
 
-## Runtime AI features
+## OFFLINE AI features
 
 The game has two optional AI features. Both use authored fallback content, so the game remains playable if there is no AI gateway.
 

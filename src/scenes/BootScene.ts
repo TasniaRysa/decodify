@@ -4,7 +4,7 @@ import { loadTuningOverrides } from '@/config/physics';
 import { resolveTheme } from '@/config/theme';
 import { registerAnimations } from '@/core/animations';
 import { createBackground } from '@/core/background';
-import { createGameTextures } from '@/core/textures';
+import { createGameTextures, TEX } from '@/core/textures';
 import { PLAYER_SPEC } from '@/content/player';
 import { save } from '@/systems/SaveManager';
 import { sound } from '@/systems/SoundManager';
@@ -50,27 +50,47 @@ export class TitleScene extends Phaser.Scene {
 
     const centerX = GAME.WIDTH / 2;
 
+    this.add.rectangle(centerX, 270, 840, 390, 0x0b1019, 0.64).setStrokeStyle(1, 0xd7aa68, 0.36);
+    const ornament = this.add.graphics().setDepth(1);
+    ornament.lineStyle(2, 0xe8bd76, 0.62);
+    ornament.lineBetween(170, 91, 790, 91);
+    ornament.lineBetween(170, 465, 790, 465);
+    ornament.fillStyle(0xe8bd76, 0.9);
+    ornament.fillPoints([{ x: 480, y: 85 }, { x: 487, y: 91 }, { x: 480, y: 97 }, { x: 473, y: 91 }], true);
+    ornament.fillPoints([{ x: 480, y: 459 }, { x: 487, y: 465 }, { x: 480, y: 471 }, { x: 473, y: 465 }], true);
+
+    const dragon = this.add.sprite(-70, 112, TEX.redDragon).setScale(2.4).setAlpha(0.78).setDepth(0);
+    dragon.play('red-dragon-fly');
+    this.tweens.add({ targets: dragon, x: GAME.WIDTH + 90, y: 95, duration: 11500, repeat: -1, yoyo: true, ease: 'Sine.easeInOut', onYoyo: () => dragon.setFlipX(true), onRepeat: () => dragon.setFlipX(false) });
+
+    this.add.text(centerX, 112, 'A STORY OF ASH & STARS', {
+      fontFamily: 'MedievalSharp, Georgia, serif', fontSize: '13px', color: '#dfbb83', letterSpacing: 4,
+    }).setOrigin(0.5);
+
     this.add
-      .text(centerX, 146, 'DECODIFY', {
-        fontFamily: GAME.FONT,
+      .text(centerX, 158, 'DECODIFY', {
+        fontFamily: 'MedievalSharp, Georgia, serif',
         fontSize: '72px',
         fontStyle: 'bold',
-        color: '#ffffff',
-        stroke: '#1b2430',
-        strokeThickness: 10,
+        color: '#f3dfbf',
+        stroke: '#211619',
+        strokeThickness: 8,
       })
       .setOrigin(0.5)
-      .setShadow(0, 6, '#00000066', 12);
+      .setShadow(0, 7, '#000000aa', 14);
 
     this.add
       .text(centerX, 210, 'Ashes of the Village · Journey Beyond the Stars', {
-        fontFamily: GAME.FONT,
-        fontSize: '19px',
-        color: '#ffe8d6',
+        fontFamily: GAME.MONO,
+        fontSize: '12px',
+        color: '#d5c6b6',
+        letterSpacing: 1,
       })
       .setOrigin(0.5);
 
-    const hero = this.add.sprite(centerX, 298, PLAYER_SPEC.texture, 0).setScale(3.2);
+    this.add.ellipse(centerX, 334, 132, 20, 0xffa348, 0.18);
+    this.add.image(centerX, 335, TEX.diamond).setScale(1.2).setAlpha(0.75);
+    const hero = this.add.sprite(centerX, 298, PLAYER_SPEC.texture, 0).setScale(3.5).setDepth(2);
     hero.play('player-run');
     this.tweens.add({
       targets: hero,
@@ -81,14 +101,14 @@ export class TitleScene extends Phaser.Scene {
       ease: 'Sine.easeInOut',
     });
 
-    this.add
-      .text(centerX, 390, 'Press ENTER or tap to begin', {
-        fontFamily: GAME.FONT,
-        fontSize: '24px',
-        color: '#ffd166',
-      })
-      .setOrigin(0.5)
-      .setShadow(0, 3, '#00000066', 6);
+    const startButton = this.add.rectangle(centerX, 393, 300, 48, 0x563224, 0.94)
+      .setStrokeStyle(2, 0xe8bd76, 0.85)
+      .setInteractive({ useHandCursor: true });
+    startButton.on('pointerover', () => startButton.setFillStyle(0x75452e));
+    startButton.on('pointerout', () => startButton.setFillStyle(0x563224));
+    this.add.text(centerX, 393, 'BEGIN YOUR JOURNEY', {
+      fontFamily: 'MedievalSharp, Georgia, serif', fontSize: '19px', color: '#fff0d2', letterSpacing: 2,
+    }).setOrigin(0.5).setShadow(0, 2, '#170d0b', 5);
 
     this.add
       .text(
