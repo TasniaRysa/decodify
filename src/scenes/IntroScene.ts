@@ -15,6 +15,7 @@ export class IntroScene extends Phaser.Scene {
   private captionText!: Phaser.GameObjects.Text;
   private autoTimer?: Phaser.Time.TimerEvent;
   private emberTimer?: Phaser.Time.TimerEvent;
+  private tearTimer?: Phaser.Time.TimerEvent;
 
   constructor() {
     super(SCENES.INTRO);
@@ -25,6 +26,7 @@ export class IntroScene extends Phaser.Scene {
     sound.unlock();
     this.buildKingdom();
     this.buildGirl(486, 423);
+    this.addVillagers();
     this.buildAtmosphere();
     this.buildCinematicFrame();
     this.runShots();
@@ -56,6 +58,7 @@ export class IntroScene extends Phaser.Scene {
       this.input.off('pointerdown', onSkip);
       this.autoTimer?.remove();
       this.emberTimer?.remove();
+      this.tearTimer?.remove();
       sound.stopMusic();
       sound.stopNarration();
     });
@@ -79,10 +82,10 @@ export class IntroScene extends Phaser.Scene {
     g.fillStyle(0x17181c, 1); g.fillRect(727, 189, 42, 132);
     g.fillPoints([{ x: 720, y: 191 }, { x: 748, y: 151 }, { x: 777, y: 191 }], true);
     g.fillStyle(0xeda968, 0.7); g.fillRect(741, 209, 14, 24);
-    // The dragon shapes read as distant, winged silhouettes against smoke.
-    this.dragon(236, 146, 1.18, 0x090b11, 0.96);
-    this.dragon(718, 106, 0.82, 0x080b12, 0.93);
-    this.dragon(845, 216, 0.49, 0x111017, 0.85);
+    // Painted, wing-flapping dragons circle above the village throughout the shot.
+    this.spawnDragon(170, 158, 1.05, 5000, 670);
+    this.spawnDragon(690, 111, 0.73, 6100, 250);
+    this.spawnDragon(900, 222, 0.52, 4600, 1250);
     // Falling roofline and collapsed beams establish foreground depth.
     g.fillStyle(0x100d0f, 1); g.fillPoints([{ x: 0, y: 440 }, { x: 142, y: 394 }, { x: 235, y: 444 }, { x: 331, y: 408 }, { x: 475, y: 454 }, { x: 607, y: 416 }, { x: 766, y: 450 }, { x: 960, y: 400 }, { x: 960, y: 540 }, { x: 0, y: 540 }], true);
     g.lineStyle(8, 0x211515, 1); g.lineBetween(65, 473, 206, 434); g.lineBetween(214, 470, 305, 435); g.lineBetween(688, 465, 810, 429);
@@ -91,6 +94,8 @@ export class IntroScene extends Phaser.Scene {
     g.fillStyle(0x301b1b, 0.9); g.fillRect(0, 486, 960, 54);
     this.drawFlames(85, 390, 0.8); this.drawFlames(315, 401, 0.56);
     this.drawFlames(688, 381, 1.04); this.drawFlames(842, 415, 0.7);
+    // The cottage immediately behind her catches and holds the eye as the camera closes in.
+    this.drawFlames(426, 249, 0.72); this.drawFlames(480, 229, 1.0); this.drawFlames(527, 251, 0.78);
   }
 
   private house(g: Phaser.GameObjects.Graphics, x: number, y: number, w: number, h: number): void {
@@ -104,12 +109,42 @@ export class IntroScene extends Phaser.Scene {
     }
   }
 
-  private dragon(x: number, y: number, s: number, color: number, alpha: number): void {
-    const g = this.add.graphics().setDepth(DEPTH.hills + 1);
-    g.fillStyle(color, alpha);
-    g.fillPoints([{ x, y: y + 12 * s }, { x: x - 15 * s, y: y - 19 * s }, { x: x - 58 * s, y: y - 47 * s }, { x: x - 43 * s, y: y + 2 * s }, { x: x - 18 * s, y: y + 21 * s }, { x: x + 13 * s, y: y + 17 * s }, { x: x + 48 * s, y: y + 7 * s }, { x: x + 78 * s, y: y + 15 * s }, { x: x + 44 * s, y: y - 7 * s }, { x: x + 20 * s, y: y - 12 * s }, { x: x + 9 * s, y: y - 37 * s }, { x: x + 1 * s, y: y - 12 * s }], true);
-    g.fillPoints([{ x: x - 5 * s, y: y + 10 * s }, { x: x - 31 * s, y: y + 49 * s }, { x: x - 8 * s, y: y + 28 * s }, { x: x + 9 * s, y: y + 17 * s }], true);
-    g.fillPoints([{ x: x + 32 * s, y: y + 5 * s }, { x: x + 60 * s, y: y - 15 * s }, { x: x + 47 * s, y: y + 6 * s }], true);
+  private spawnDragon(startX: number, y: number, scale: number, duration: number, delay: number): void {
+    const dragon = this.add.container(startX, y).setDepth(DEPTH.hills + 2).setScale(scale);
+    const wings = this.add.graphics();
+    wings.fillStyle(0x17141a, 0.98);
+    wings.fillPoints([{ x: -7, y: 0 }, { x: -20, y: -19 }, { x: -45, y: -39 }, { x: -38, y: -12 }, { x: -58, y: 3 }, { x: -27, y: 8 }, { x: -10, y: 18 }], true);
+    wings.fillPoints([{ x: 7, y: 0 }, { x: 20, y: -19 }, { x: 45, y: -39 }, { x: 38, y: -12 }, { x: 58, y: 3 }, { x: 27, y: 8 }, { x: 10, y: 18 }], true);
+    const body = this.add.graphics();
+    body.fillStyle(0x21181d, 1);
+    body.fillEllipse(0, 8, 39, 17);
+    body.fillPoints([{ x: 13, y: 7 }, { x: 24, y: -1 }, { x: 42, y: -5 }, { x: 35, y: 2 }, { x: 25, y: 5 }], true);
+    body.fillCircle(24, -3, 2.7);
+    body.fillStyle(0xffad69, 0.94); body.fillCircle(26, -4, 1.25);
+    body.fillStyle(0x21181d, 1);
+    body.fillPoints([{ x: -16, y: 9 }, { x: -28, y: 13 }, { x: -43, y: 9 }, { x: -28, y: 17 }, { x: -12, y: 13 }], true);
+    body.fillPoints([{ x: -7, y: 12 }, { x: -12, y: 27 }, { x: -2, y: 18 }], true);
+    body.fillPoints([{ x: 8, y: 12 }, { x: 12, y: 25 }, { x: 17, y: 12 }], true);
+    dragon.add([wings, body]);
+    this.tweens.add({ targets: dragon, x: startX > 480 ? -90 : 1040, duration, delay, repeat: -1, yoyo: true, ease: 'Sine.easeInOut' });
+    this.tweens.add({ targets: wings, scaleY: 0.58, duration: 310, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    this.tweens.add({ targets: dragon, y: y + 7, duration: 720, yoyo: true, repeat: -1, ease: 'Sine.easeInOut', delay: delay + 120 });
+  }
+
+  private addVillagers(): void {
+    // Small, non-graphic figures give the village life and danger without gore.
+    for (const [x, y, endX, duration, delay] of [
+      [185, 455, 70, 3900, 150], [325, 466, 210, 4400, 1200],
+      [685, 454, 845, 4100, 600], [834, 468, 920, 3600, 1900],
+    ]) {
+      const person = this.add.graphics().setDepth(DEPTH.npcs);
+      person.fillStyle(0x100f13, 0.96); person.fillEllipse(x, y, 18, 5);
+      person.fillStyle(0x211b20, 1); person.fillCircle(x, y - 22, 5);
+      person.fillPoints([{ x: x - 5, y: y - 19 }, { x: x + 5, y: y - 19 }, { x: x + 8, y: y - 5 }, { x: x - 8, y: y - 5 }], true);
+      person.lineStyle(3, 0x211b20, 1); person.lineBetween(x - 3, y - 8, x - 8, y - 1); person.lineBetween(x + 3, y - 8, x + 8, y - 2);
+      person.lineStyle(2, 0x211b20, 1); person.lineBetween(x - 4, y - 16, x - 10, y - 13); person.lineBetween(x + 4, y - 16, x + 9, y - 20);
+      this.tweens.add({ targets: person, x: endX - x, duration, delay, repeat: -1, yoyo: true, ease: 'Sine.easeInOut' });
+    }
   }
 
   private drawFlames(x: number, y: number, scale: number): void {
@@ -147,6 +182,14 @@ export class IntroScene extends Phaser.Scene {
     // Shoulders and loose strands catch the cool night rim light.
     g.lineStyle(1, 0x5f3b43, 0.7); g.lineBetween(x - 19, y - 54, x - 22, y - 15); g.lineBetween(x + 19, y - 53, x + 23, y - 15);
     this.tweens.add({ targets: g, x: 1.5, duration: 2100, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    // A single tear gathers, then traces her cheek during the close-up.
+    this.tearTimer = this.time.delayedCall(8250, () => {
+      const tear = this.add.ellipse(x - 8, y - 54, 2.4, 3.4, 0xb8d8dc, 0).setDepth(DEPTH.player + 4);
+      this.tweens.add({ targets: tear, alpha: 0.88, scaleX: 1.35, scaleY: 1.35, duration: 750, yoyo: true, hold: 650, onComplete: () => {
+        if (!tear.active) return;
+        this.tweens.add({ targets: tear, x: x - 6, y: y - 38, alpha: 0.35, duration: 1150, ease: 'Sine.easeIn', onComplete: () => tear.destroy() });
+      }});
+    });
   }
 
   private buildAtmosphere(): void {
