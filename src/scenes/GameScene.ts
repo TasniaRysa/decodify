@@ -51,8 +51,6 @@ export interface WorldGroups {
 
 interface GameSceneData {
   levelId?: string;
-  /** Restarts and respawns skip the "how to clear this level" pop-up. */
-  skipBriefing?: boolean;
 }
 
 export class GameScene extends Phaser.Scene {
@@ -60,9 +58,6 @@ export class GameScene extends Phaser.Scene {
   level!: LevelManager;
   player!: Player;
   levelDef!: LevelDef;
-
-  /** True while the pre-level instruction pop-up is open (the game is paused). */
-  briefingOpen = false;
 
   private finished = false;
   private dying = false;
@@ -135,15 +130,6 @@ export class GameScene extends Phaser.Scene {
 
     this.bindKeys();
     this.triggerAiRefresh('level:start');
-
-    // Show the "how to clear this level" pop-up before the player can move.
-    this.briefingOpen = false;
-    if (!data.skipBriefing) {
-      this.briefingOpen = true;
-      this.scene.launch(SCENES.BRIEFING, { levelId: def.id });
-      this.scene.bringToTop(SCENES.BRIEFING);
-      this.scene.pause();
-    }
 
     this.events.once('shutdown', () => {
       this.scene.stop(SCENES.HUD);
@@ -264,9 +250,9 @@ export class GameScene extends Phaser.Scene {
     this.input.keyboard?.on('keydown-ESC', () => this.pauseGame());
     this.input.keyboard?.on('keydown-P', () => this.pauseGame());
     this.input.keyboard?.on('keydown-R', () => {
-      if (!this.finished && !this.briefingOpen) {
+      if (!this.finished) {
         this.checkpointSystem.clear();
-        this.scene.restart({ levelId: this.levelDef.id, skipBriefing: true });
+        this.scene.restart({ levelId: this.levelDef.id });
       }
     });
     this.input.keyboard?.on('keydown-BACKTICK', () => {
@@ -293,14 +279,21 @@ export class GameScene extends Phaser.Scene {
       }
     }
 
-    for (const child of [...this.groups.bosses.getChildren()]) {
+       for (const child of [...this.groups.bosses.getChildren()]) {
       if (child instanceof DragonBoss && child.alive) {
-        if (Math.abs(child.x - px) <= halfW + 24 && Math.abs(child.y - py) <= halfH + 20) {
-          if (child.takeSwordHit(px, time)) {
-            this.burstEffect(child.x, child.y, 0xffd166, 12);
-            this.cameras.main.shake(110, 0.006);
-            this.triggerReaction('boss:hit', child.x, child.y);
-          }
+        // Rectangle overlap: sword box vs. the dragon's actual hitbox (+ small grace padding)
+        const b = child.body;
+        const pad = 10;
+        const hit =
+          px + halfW >= b.left - pad &&
+          px - halfW <= b.right + pad &&
+          py + halfH >= b.top - pad &&
+          py - halfH <= b.bottom + pad;
+
+        if (hit && child.takeSwordHit(px, time)) {
+          this.burstEffect(child.x, child.y, 0xffd166, 12);
+          this.cameras.main.shake(110, 0.006);
+          this.triggerReaction('boss:hit', child.x, child.y);
         }
       }
     }
@@ -562,7 +555,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private pauseGame(): void {
-    if (this.finished || this.dying || this.briefingOpen) return;
+    if (this.finished || this.dying) return;
     this.scene.pause();
     this.scene.launch(SCENES.PAUSE, { levelId: this.levelDef.id });
   }
