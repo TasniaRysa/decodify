@@ -47,6 +47,5 @@ export const PLAYER_SPEC: PlayerSpec = {
 
 /** Swap this for your own subclass to change how the hero moves. */
 export function createPlayer(scene: GameScene, x: number, y: number): Player {
-  // TODO(workshop): return your own Player subclass here (challenge 8).
-  return new Player(scene, x, y, PLAYER_SPEC);
+  return new Player(scene, x, y, PLAYER_SPEC, scene.levelDef?.id ?? '1-1');
 }

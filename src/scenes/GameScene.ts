@@ -6,23 +6,43 @@ import { createBackground } from '@/core/background';
 import { bus } from '@/core/EventBus';
 import { TEX } from '@/core/textures';
 import { createPlayer } from '@/content/player';
+import {
+  buildReactionContext,
+  reactionPools,
+  reactionThrottle,
+} from '@/ai/reactions';
+import type { CharacterVoice } from '@/ai/lines';
+import type { Checkpoint } from '@/entities/Checkpoint';
 import type { Coin } from '@/entities/Coin';
+import type { Diamond } from '@/entities/Diamond';
 import type { Enemy } from '@/entities/Enemy';
 import type { MovingPlatform } from '@/entities/MovingPlatform';
 import type { Npc } from '@/entities/Npc';
 import type { Player } from '@/entities/Player';
+import type { EnemyProjectile } from '@/entities/Projectile';
+import type { SpaceRock } from '@/entities/SpaceRock';
 import type { Spring } from '@/entities/Spring';
+import { DragonBoss } from '@/entities/bosses/DragonBoss';
+import { VolcanoMan } from '@/entities/bosses/VolcanoMan';
 import { getLevel, nextLevel } from '@/levels/worlds';
+import { CheckpointSystem } from '@/systems/CheckpointSystem';
+import { TOTAL_DIAMONDS } from '@/systems/EconomySystem';
 import { gameState } from '@/systems/GameState';
 import { input } from '@/systems/InputManager';
 import { LevelManager } from '@/systems/LevelManager';
 import { save } from '@/systems/SaveManager';
+import { sound } from '@/systems/SoundManager';
 import { TuningPanel } from '@/ui/TuningPanel';
-import type { LevelDef, RunResult } from '@/types';
+import type { LevelDef, ReactionEventKind, RunResult } from '@/types';
 
 export interface WorldGroups {
   coins: Phaser.Physics.Arcade.Group;
+  diamonds: Phaser.Physics.Arcade.Group;
+  checkpoints: Phaser.Physics.Arcade.StaticGroup;
+  rocks: Phaser.Physics.Arcade.Group;
   enemies: Phaser.Physics.Arcade.Group;
+  bosses: Phaser.Physics.Arcade.Group;
+  projectiles: Phaser.Physics.Arcade.Group;
   npcs: Phaser.Physics.Arcade.StaticGroup;
   springs: Phaser.Physics.Arcade.StaticGroup;
   hazards: Phaser.Physics.Arcade.StaticGroup;
@@ -33,13 +53,6 @@ interface GameSceneData {
   levelId?: string;
 }
 
-/**
- * The level scene: builds the world, owns the player, and resolves every
- * interaction (collect, stomp, hurt, bounce, finish).
- *
- * Deliberately flat — you can read it top to bottom. Systems live in
- * `src/systems` so this file stays about *rules*, not plumbing.
- */
 export class GameScene extends Phaser.Scene {
   groups!: WorldGroups;
   level!: LevelManager;
@@ -49,7 +62,8 @@ export class GameScene extends Phaser.Scene {
   private finished = false;
   private dying = false;
   private tuning?: TuningPanel;
-  /** Last-seen platform positions, so we can compute their per-frame motion. */
+  private checkpointSystem = new CheckpointSystem();
+  private startPos = { x: 64, y: 300 };
   private platformPrev = new Map<MovingPlatform, { x: number; y: number }>();
 
   constructor() {
@@ -68,17 +82,23 @@ export class GameScene extends Phaser.Scene {
     this.finished = false;
     this.dying = false;
     this.platformPrev.clear();
+    this.checkpointSystem.clear();
     gameState.startLevel(def.id);
     input.clearTransient();
 
     this.physics.world.gravity.y = TUNING.gravity;
 
     const theme = resolveTheme(def.theme);
-    createBackground(this, theme, (def.map[0]?.length ?? 0) * GAME.TILE_SIZE);
+    createBackground(this, theme, (def.map[0]?.length ?? 0) * GAME.TILE_SIZE, def.theme);
 
     this.groups = {
       coins: this.physics.add.group({ allowGravity: false }),
+      diamonds: this.physics.add.group({ allowGravity: false }),
+      checkpoints: this.physics.add.staticGroup(),
+      rocks: this.physics.add.group({ allowGravity: false }),
       enemies: this.physics.add.group(),
+      bosses: this.physics.add.group(),
+      projectiles: this.physics.add.group({ allowGravity: false }),
       npcs: this.physics.add.staticGroup(),
       springs: this.physics.add.staticGroup(),
       hazards: this.physics.add.staticGroup(),
@@ -88,13 +108,12 @@ export class GameScene extends Phaser.Scene {
     this.level = new LevelManager(this, def);
     this.level.build();
 
-    const spawn = this.level.tileToWorld(def.playerStart.x, def.playerStart.y);
-    this.player = createPlayer(this, spawn.x, spawn.y);
+    this.startPos = this.level.tileToWorld(def.playerStart.x, def.playerStart.y);
+    this.player = createPlayer(this, this.startPos.x, this.startPos.y);
 
     this.setupCamera();
     this.setupCollisions();
 
-    // HUD is a parallel scene so it never scrolls or fades with the camera.
     this.scene.launch(SCENES.HUD, { levelId: def.id });
     this.scene.bringToTop(SCENES.HUD);
 
@@ -104,30 +123,36 @@ export class GameScene extends Phaser.Scene {
       hint: def.hint,
       lives: gameState.lives,
       coins: gameState.coins,
+      diamonds: gameState.diamonds,
       score: gameState.score,
     });
+    bus.emit('boss:health', { visible: false, name: '', units: 0, maxUnits: 1 });
 
     this.bindKeys();
+    this.triggerAiRefresh('level:start');
 
     this.events.once('shutdown', () => {
       this.scene.stop(SCENES.HUD);
       this.tuning?.destroy();
       this.tuning = undefined;
+      this.input.keyboard?.removeAllListeners();
     });
   }
 
   override update(time: number, delta: number): void {
     if (!this.level || !this.player) return;
 
-    // Live-tunable gravity.
     this.physics.world.gravity.y = TUNING.gravity;
-
     if (this.finished || this.dying) return;
 
+    gameState.tickTime(delta);
     this.player.update(time, delta);
     this.carryRiders();
 
-    if (this.player.y > this.level.heightPx + 120) this.killPlayer();
+    if (this.player.y > this.level.heightPx + 120) {
+      this.triggerReaction('player:pit', this.player.x, this.player.y);
+      this.respawnPlayer();
+    }
   }
 
   /* ------------------------------------------------------------- setup */
@@ -150,16 +175,60 @@ export class GameScene extends Phaser.Scene {
     this.physics.add.collider(this.groups.enemies, this.groups.platforms);
     this.physics.add.collider(this.groups.enemies, this.groups.enemies);
 
+    this.physics.add.collider(this.groups.bosses, this.level.solids);
+    this.physics.add.collider(this.groups.bosses, this.level.oneways);
+
+    this.physics.add.collider(this.groups.rocks, this.level.solids, (rockObj) => {
+      const rock = rockObj as SpaceRock;
+      if (rock.isThrown()) {
+        this.burstEffect(rock.x, rock.y, 0x94a3b8, 6);
+        rock.shatter();
+      }
+    });
+
+    this.physics.add.collider(this.groups.projectiles, this.level.solids, (projObj) => {
+      const proj = projObj as EnemyProjectile;
+      if (proj.active) {
+        this.burstEffect(proj.x, proj.y, 0xff7b3b, 4);
+        proj.destroy();
+      }
+    });
+
     this.physics.add.overlap(this.player, this.groups.coins, (_p, object) => {
       this.handleCoin(object as Coin);
+    });
+
+    this.physics.add.overlap(this.player, this.groups.diamonds, (_p, object) => {
+      this.handleDiamond(object as Diamond);
+    });
+
+    this.physics.add.overlap(this.player, this.groups.checkpoints, (_p, object) => {
+      this.handleCheckpoint(object as Checkpoint);
     });
 
     this.physics.add.overlap(this.player, this.groups.enemies, (_p, object) => {
       this.handleEnemy(object as Enemy);
     });
 
+    this.physics.add.overlap(this.player, this.groups.bosses, (_p, object) => {
+      this.handleBossTouch(object as DragonBoss | VolcanoMan);
+    });
+
+    this.physics.add.overlap(this.player, this.groups.projectiles, (_p, object) => {
+      this.handleProjectileHit(object as EnemyProjectile);
+    });
+
+    this.physics.add.overlap(this.groups.rocks, this.groups.enemies, (rockObj, enemyObj) => {
+      this.handleRockHitsEnemy(rockObj as SpaceRock, enemyObj as Enemy);
+    });
+
+    this.physics.add.overlap(this.groups.rocks, this.groups.bosses, (rockObj, bossObj) => {
+      this.handleRockHitsBoss(rockObj as SpaceRock, bossObj as DragonBoss | VolcanoMan);
+    });
+
     this.physics.add.overlap(this.player, this.groups.hazards, () => {
-      this.killPlayer();
+      this.triggerReaction('player:death', this.player.x, this.player.y);
+      this.respawnPlayer();
     });
 
     this.physics.add.overlap(this.player, this.groups.springs, (_p, object) => {
@@ -172,7 +241,7 @@ export class GameScene extends Phaser.Scene {
 
     if (this.level.goal) {
       this.physics.add.overlap(this.player, this.level.goal, () => {
-        this.completeLevel();
+        if (!this.level.goal?.locked) this.completeLevel();
       });
     }
   }
@@ -181,7 +250,10 @@ export class GameScene extends Phaser.Scene {
     this.input.keyboard?.on('keydown-ESC', () => this.pauseGame());
     this.input.keyboard?.on('keydown-P', () => this.pauseGame());
     this.input.keyboard?.on('keydown-R', () => {
-      if (!this.finished) this.scene.restart({ levelId: this.levelDef.id });
+      if (!this.finished) {
+        this.checkpointSystem.clear();
+        this.scene.restart({ levelId: this.levelDef.id });
+      }
     });
     this.input.keyboard?.on('keydown-BACKTICK', () => {
       if (!this.tuning) this.tuning = new TuningPanel(this);
@@ -189,68 +261,239 @@ export class GameScene extends Phaser.Scene {
     });
   }
 
-  /* ------------------------------------------------------- interaction */
+  /* ------------------------------------------------------- combat & tools */
+
+  resolveSwordSwing(px: number, py: number, halfW: number, halfH: number, time: number): void {
+    for (const child of [...this.groups.enemies.getChildren()]) {
+      const enemy = child as Enemy;
+      if (!enemy.alive || !enemy.swordVulnerable) continue;
+      if (Math.abs(enemy.x - px) <= halfW && Math.abs(enemy.y - py) <= halfH) {
+        const killed = enemy.damage(1);
+        sound.playHit();
+        this.burstEffect(enemy.x, enemy.y, 0xff9f1c, 8);
+        if (killed) {
+          gameState.addScore(enemy.points);
+          this.cameras.main.shake(70, 0.0035);
+          this.triggerReaction('enemy:killed', enemy.x, enemy.y);
+        }
+      }
+    }
+
+    for (const child of [...this.groups.bosses.getChildren()]) {
+      if (child instanceof DragonBoss && child.alive) {
+        if (Math.abs(child.x - px) <= halfW + 24 && Math.abs(child.y - py) <= halfH + 20) {
+          if (child.takeSwordHit(px, time)) {
+            this.burstEffect(child.x, child.y, 0xffd166, 12);
+            this.cameras.main.shake(110, 0.006);
+            this.triggerReaction('boss:hit', child.x, child.y);
+          }
+        }
+      }
+    }
+  }
+
+  findNearestReadyRock(px: number, py: number, maxDistance: number): SpaceRock | null {
+    let best: SpaceRock | null = null;
+    let bestDist = maxDistance;
+    for (const child of this.groups.rocks.getChildren()) {
+      const rock = child as SpaceRock;
+      if (!rock.isReady()) continue;
+      const d = Phaser.Math.Distance.Between(px, py, rock.x, rock.y);
+      if (d <= bestDist) {
+        bestDist = d;
+        best = rock;
+      }
+    }
+    return best;
+  }
+
+  unlockBossGoal(): void {
+    this.level.goal?.setLocked(false);
+    if (this.level.goal) {
+      this.burstEffect(this.level.goal.x, this.level.goal.y - 40, 0x7ef2d0, 22);
+    }
+  }
+
+  /* ------------------------------------------------------- interactions */
 
   private handleCoin(coin: Coin): void {
     if (!coin.collect()) return;
     gameState.addCoin();
-    this.burst(coin.x, coin.y, 0xffd166, 6);
+    sound.playCoin();
+    this.burstEffect(coin.x, coin.y, 0xffd166, 6);
+  }
+
+  private handleDiamond(diamond: Diamond): void {
+    if (!diamond.collect()) return;
+    const isNew = gameState.collectDiamond(this.levelDef.id);
+    sound.playDiamond();
+    this.burstEffect(diamond.x, diamond.y, 0x7dd3fc, 16);
+    bus.emit('toast', {
+      text: isNew
+        ? `Diamond found! (${gameState.diamonds}/${TOTAL_DIAMONDS})`
+        : `Diamond sparkling! (${gameState.diamonds}/${TOTAL_DIAMONDS})`,
+    });
+    this.triggerReaction('diamond:collected', diamond.x, diamond.y);
+  }
+
+  private handleCheckpoint(cp: Checkpoint): void {
+    if (!cp.activate()) return;
+    this.checkpointSystem.activate(cp.cpId, cp.x, cp.y - 20);
+    sound.playCheckpointChime();
+    this.burstEffect(cp.x, cp.y - 24, 0x2ec4b6, 10);
+    bus.emit('toast', { text: 'Checkpoint activated!' });
+    this.triggerReaction('checkpoint:crossed', cp.x, cp.y);
   }
 
   private handleEnemy(enemy: Enemy): void {
     if (!enemy.alive) return;
 
     const player = this.player;
-    const stomping = player.body.velocity.y > 40 && player.body.bottom <= enemy.body.top + 18;
+    const stomping =
+      enemy.stompable && player.body.velocity.y > 40 && player.body.bottom <= enemy.body.top + 18;
 
     if (stomping) {
       enemy.kill();
       player.bounce();
+      sound.playHit();
       gameState.addScore(enemy.points);
-      this.burst(enemy.x, enemy.y, 0x9a6cff, 8);
+      this.burstEffect(enemy.x, enemy.y, 0x9a6cff, 8);
       this.cameras.main.shake(70, 0.0035);
+      this.triggerReaction('enemy:killed', enemy.x, enemy.y);
       return;
     }
 
-    if (!player.hurt(enemy.x, this.time.now)) return;
-    this.burst(player.x, player.y, 0xff6b6b, 5);
-    if (!gameState.loseLife()) this.gameOver();
+    this.hurtPlayerFrom(enemy.x);
+  }
+
+  private handleBossTouch(boss: DragonBoss | VolcanoMan): void {
+    if (!boss.alive) return;
+    this.hurtPlayerFrom(boss.x);
+  }
+
+  private handleProjectileHit(proj: EnemyProjectile): void {
+    if (!proj.active || this.player.dead) return;
+    const kind = proj.kind;
+    const px = proj.x;
+    proj.destroy();
+
+    if (this.player.isInvulnerable(this.time.now)) return;
+
+    if (kind === 'fire') {
+      const res = gameState.hitByFire();
+      this.burstEffect(this.player.x, this.player.y, 0xff7b3b, 6);
+      if (res.heartLost) {
+        sound.playHurt();
+        this.player.hurt(px, this.time.now);
+        this.cameras.main.shake(120, 0.006);
+        this.triggerReaction('player:damaged', this.player.x, this.player.y);
+        if (!res.alive) this.respawnPlayer();
+      } else {
+        bus.emit('toast', { text: `Singed by dragon fire! (${gameState.fireHits}/3)` });
+      }
+      return;
+    }
+
+    this.hurtPlayerFrom(px);
+  }
+
+  private handleRockHitsEnemy(rock: SpaceRock, enemy: Enemy): void {
+    if (!rock.isThrown() || !enemy.alive || !enemy.rockVulnerable) return;
+    rock.shatter();
+    sound.playHit();
+    this.burstEffect(enemy.x, enemy.y, 0x64dfdf, 10);
+    const killed = enemy.damage(1);
+    if (killed) {
+      gameState.addScore(enemy.points);
+      this.cameras.main.shake(80, 0.004);
+      this.triggerReaction('enemy:killed', enemy.x, enemy.y);
+    }
+  }
+
+  private handleRockHitsBoss(rock: SpaceRock, boss: DragonBoss | VolcanoMan): void {
+    if (!rock.isThrown() || !boss.alive) return;
+    if (boss instanceof VolcanoMan) {
+      rock.shatter();
+      boss.takeRockHit(this.time.now);
+      this.burstEffect(boss.x, boss.y, 0xff9f1c, 12);
+      this.triggerReaction('boss:hit', boss.x, boss.y);
+    }
+  }
+
+  private hurtPlayerFrom(sourceX: number): void {
+    if (!this.player.hurt(sourceX, this.time.now)) return;
+    sound.playHurt();
+    this.burstEffect(this.player.x, this.player.y, 0xff6b6b, 6);
+    this.cameras.main.shake(120, 0.006);
+
+    const alive = gameState.loseLife();
+    this.triggerReaction('player:damaged', this.player.x, this.player.y);
+    if (!alive) {
+      this.triggerReaction('player:death', this.player.x, this.player.y);
+      this.respawnPlayer();
+    }
   }
 
   private handleSpring(spring: Spring): void {
     const player = this.player;
-    // Only launch when not already travelling upward: avoids re-triggering.
     if (player.body.velocity.y < -50 || !spring.canTrigger()) return;
     spring.trigger();
     player.springBounce();
-    this.burst(spring.x, spring.y - 8, 0xff8ba5, 6);
+    sound.playSpring();
+    this.burstEffect(spring.x, spring.y - 8, 0xff8ba5, 6);
   }
 
-  /* ------------------------------------------------------------- state */
+  /* ------------------------------------------------------------- respawn & state */
 
-  private killPlayer(): void {
+  /**
+   * Checkpoint respawn (no game-over screen, so the game never softlocks).
+   * Resets player hearts to 3, fire counter to 0, adds 1 death, and resets
+   * active boss health.
+   */
+  private respawnPlayer(): void {
     if (this.dying || this.finished) return;
     this.dying = true;
 
+    sound.playHurt();
     this.player.kill();
-    const alive = gameState.loseLife();
+    gameState.recordRespawn();
     this.cameras.main.shake(140, 0.009);
 
-    this.time.delayedCall(780, () => {
-      if (alive) this.scene.restart({ levelId: this.levelDef.id });
-      else this.gameOver();
-    });
-  }
+    // Trigger AI refresh after every 3rd death in the same level
+    if (gameState.levelDeaths > 0 && gameState.levelDeaths % 3 === 0) {
+      this.triggerAiRefresh('player:death');
+    }
 
-  private gameOver(): void {
-    if (this.finished) return;
-    this.time.delayedCall(120, () => this.finishRun('gameover'));
+    this.time.delayedCall(620, () => {
+      if (!this.scene.isActive() || this.finished) return;
+
+      // Clear active projectiles
+      for (const p of [...this.groups.projectiles.getChildren()]) {
+        (p as EnemyProjectile).destroy();
+      }
+      // Reset boss health & position on respawn
+      for (const b of this.groups.bosses.getChildren()) {
+        if (b instanceof DragonBoss || b instanceof VolcanoMan) b.resetBoss();
+      }
+
+      const pt = this.checkpointSystem.getRespawnPoint(this.startPos);
+      this.player.dead = false;
+      this.player.setAlpha(1);
+      this.player.clearInvulnerability();
+      this.player.body.checkCollision.none = false;
+      this.player.body.setAllowGravity(true);
+      this.player.body.reset(pt.x, pt.y);
+      this.player.play('player-idle');
+      this.dying = false;
+      this.burstEffect(pt.x, pt.y, 0x7ef2d0, 8);
+    });
   }
 
   private completeLevel(): void {
     if (this.finished || this.dying) return;
     this.finished = true;
 
+    sound.playLevelComplete();
     this.player.body.setVelocity(0, 0);
     this.player.body.enable = false;
 
@@ -260,7 +503,12 @@ export class GameScene extends Phaser.Scene {
     });
 
     const next = nextLevel(this.levelDef.id);
-    if (next) save.unlock(next.id);
+    // Level 2-1 is unlocked by buying the rocket in RocketShopScene (unless U already unlocked it)
+    if (next && next.id !== '2-1') {
+      save.unlock(next.id);
+    }
+
+    this.triggerReaction('level:complete', this.player.x, this.player.y);
 
     bus.emit('level:complete', {
       levelId: this.levelDef.id,
@@ -269,25 +517,33 @@ export class GameScene extends Phaser.Scene {
       lives: gameState.lives,
     });
 
-    this.burst(this.player.x, this.player.y - 24, 0x7ef2d0, 18);
+    this.burstEffect(this.player.x, this.player.y - 24, 0x7ef2d0, 18);
     this.cameras.main.flash(180, 255, 255, 255);
 
-    this.time.delayedCall(550, () => this.finishRun('complete'));
+    this.time.delayedCall(650, () => this.finishRun());
   }
 
-  private finishRun(outcome: RunResult['outcome']): void {
-    if (this.finished && outcome === 'gameover') return;
-    this.finished = true;
-
+  private finishRun(): void {
     const result: RunResult = {
-      outcome,
+      outcome: 'complete',
       levelId: this.levelDef.id,
       coins: gameState.coins,
       score: gameState.score,
-      lives: outcome === 'gameover' ? 0 : gameState.lives,
+      lives: gameState.lives,
+      timeMs: gameState.runTimeMs,
+      deaths: gameState.deaths,
+      diamonds: gameState.diamonds,
+      perfectRestore: gameState.diamonds >= TOTAL_DIAMONDS,
     };
 
     this.scene.stop(SCENES.HUD);
+
+    // Level 5 (2-2) immediately plays the Ending cutscene, then Result screen
+    if (this.levelDef.id === '2-2') {
+      this.scene.start(SCENES.ENDING, result);
+      return;
+    }
+
     this.scene.start(SCENES.RESULT, result);
   }
 
@@ -297,16 +553,71 @@ export class GameScene extends Phaser.Scene {
     this.scene.launch(SCENES.PAUSE, { levelId: this.levelDef.id });
   }
 
+  /* ------------------------------------------------ reactions & AI */
+
+  private triggerReaction(kind: ReactionEventKind, x: number, y: number): void {
+    const isGood =
+      kind === 'enemy:killed' ||
+      kind === 'boss:hit' ||
+      kind === 'diamond:collected' ||
+      kind === 'checkpoint:crossed' ||
+      kind === 'level:complete';
+
+    const mood = isGood ? 'cheer' : 'boo';
+    const allScreen = kind === 'level:complete';
+
+    for (const child of this.groups.npcs.getChildren()) {
+      const npc = child as Npc;
+      if (allScreen || Phaser.Math.Distance.Between(x, y, npc.x, npc.y) < 360) {
+        npc.react(mood, this.time.now, allScreen);
+      }
+    }
+
+    if (kind === 'diamond:collected') {
+      bus.emit('topdragon:speak', {
+        line: reactionPools.nextTopDragonLine('grumble'),
+        mood: 'grumble',
+      });
+    } else if (!isGood) {
+      bus.emit('topdragon:speak', {
+        line: reactionPools.nextTopDragonLine('taunt'),
+        mood: 'taunt',
+      });
+    }
+  }
+
+  private triggerAiRefresh(lastEvent: ReactionEventKind | 'level:start'): void {
+    const expectedLevelId = this.levelDef.id;
+    const isSpace = this.levelDef.world === 2;
+    const npcVoice: CharacterVoice = isSpace ? 'crew' : 'villager';
+    const context = buildReactionContext({
+      levelId: expectedLevelId,
+      levelDeaths: gameState.levelDeaths,
+      totalDeaths: gameState.deaths,
+      hearts: gameState.lives,
+      diamonds: gameState.diamonds,
+      coins: gameState.coins,
+      elapsedMs: gameState.runTimeMs,
+      lastEvent,
+    });
+
+    const nowMs = Date.now();
+    // Fire-and-forget: never awaited in the game loop
+    void reactionThrottle
+      .requestPool(nowMs, npcVoice, lastEvent === 'player:death' ? 'boo' : 'cheer', context)
+      .then((lines) => {
+        if (!lines || !this.scene.isActive() || this.levelDef?.id !== expectedLevelId) return;
+        const mood = lastEvent === 'player:death' ? 'boo' : 'cheer';
+        for (const child of this.groups.npcs.getChildren()) {
+          (child as Npc).setLines(lines, mood);
+        }
+        // Also refresh top dragon taunt pool when live
+        reactionPools.setTopDragonLines('taunt', lines.map((l) => `Dragon: ${l}`).slice(0, 4));
+      });
+  }
+
   /* -------------------------------------------------------- platform ride */
 
-  /**
-   * Carry whoever stands on a moving platform by its per-frame motion.
-   *
-   * We cannot use `platform.body.deltaX()` here: Arcade resets its delta after
-   * the physics step, so by the time the scene's `update` runs it is always 0.
-   * Instead we remember where each platform was last frame and move the rider
-   * by the difference.
-   */
   private carryRiders(): void {
     const body = this.player.body;
     const seen = new Set<MovingPlatform>();
@@ -338,7 +649,7 @@ export class GameScene extends Phaser.Scene {
 
   /* ------------------------------------------------------------ effects */
 
-  private burst(x: number, y: number, tint: number, quantity: number): void {
+  burstEffect(x: number, y: number, tint: number, quantity: number): void {
     const emitter = this.add.particles(x, y, TEX.particle, {
       speed: { min: 60, max: 190 },
       angle: { min: 200, max: 340 },

@@ -1,126 +1,66 @@
-# Decodify: Decode December Online Preliminary Starter
+# Decodify: Ashes of the Village & Journey Beyond the Stars
 
-Decodify is a 2D Phaser 3 + TypeScript platformer starter kit for the **Decode December: Online Preliminary Hackathon** (5 hours, top 50 teams qualify for the Onsite Final).
+**Decodify** is a 2D Phaser 3 + TypeScript platformer built for the **Decode December: Online Preliminary Hackathon**.
 
-Two levels, three lives, coins, stompable enemies, springs, moving platforms, NPCs with dialogue, a level validator, and a live physics tuning panel already work out of the box. Every feature is either JSON data or a small module you can extend.
+## Story and Worlds
 
-## Prerequisites and quickstart
+After dragons attack and burn a quiet village—destroying homes and taking her family—a young girl in a pink dress sets out through the burning ruins and into outer space to defeat the dragon horde, collect five hidden diamonds, and restore everything with the help of the village Elder.
 
-Install **Node 22.12+ LTS** before the hackathon starts (`node -v` to verify).
+### The Five Levels
 
-```bash
-npm install
-npm run dev
-```
+| Level | World | Setting | Ability | Enemies & Highlights |
+| :--- | :--- | :--- | :--- | :--- |
+| **1-1: Ashes of Home** | World 1: Burning Village | Burning village | Jump only | Purple Dragons (stompable), 15 coins, 1 hidden diamond, 1 checkpoint |
+| **1-2: Crimson Skies** | World 1: Burning Village | Burning village | Jump + Sword | Purple & Red Dragons (sword-only flame crest), 18 coins, 1 diamond, 2 checkpoints |
+| **1-3: Village Square Boss** | World 1: Burning Village | Village square | Jump + Sword | **Dragon Boss** (4 sword hits, fire breath), 17 coins, 1 diamond, pre-arena checkpoint |
+| **2-1: Void Drift** | World 2: Outer Space | Outer space | Gravity Gun | Void Drones (2 rock strikes), anchored Space Rocks, 10 coins, 1 diamond, checkpoint |
+| **2-2: Volcano-man's Core** | World 2: Outer Space | Outer space | Gravity Gun | **Volcano-man** (8 rock strikes, magma balls), Void Drones, 3+ rock anchors, 10 coins, 1 diamond |
 
-On Windows PowerShell, if `npm` fails with a script execution policy error, run `npm.cmd` (or use Command Prompt or Git Bash). Open the printed URL, press Enter twice, and play.
+## Custom Mechanics
 
-## Keep the name
-
-The game must remain named **Decodify** across the title screen, browser tab (`index.html`), this README heading, and `package.json`. Change the levels, hero, story, mechanics, art, and audio, but keep the name so judging compares every team against the same baseline.
+- **Animated Intro & Ending Cutscenes:** Skippable (`Enter`) burning-village intro with flying dragons, fleeing villagers, burnt home, crying protagonist with falling teardrops, sad synthesized melody, and elderly storyteller voiceover; plus a restored-village ending where collecting all 5 diamonds earns the **Perfect Restore** badge.
+- **Sword (`X` or `J`):** Active in Levels 1-2 and 1-3. Swings forward and backward simultaneously with a `0.35 s` cooldown. Required to defeat Red Dragons and the Dragon Boss.
+- **Gravity Gun (`C` or `K`):** Active in Levels 2-1 and 2-2 (fixed per level so the `U` judge shortcut always grants the right weapon). Hurls the nearest anchored space rock in your facing direction (`0.5 s` cooldown). Space rocks respawn at their anchors after `3 s` to prevent softlocks.
+- **Hearts, Fire Counter & Checkpoints:** The player has 3 hearts and `1.5 s` post-hit invulnerability. Dragon fire breath tracks a counter where every 3rd fire hit removes 1 heart. Losing all hearts, falling in pits, or hitting spikes respawns you at the last checkpoint with full hearts and reset boss HP (no game-over softlocks).
+- **Dimensional Rocket Shop:** After defeating the Dragon Boss in 1-3, purchase the rocket for `30` coins (out of `50` coins across Levels 1-3, replayable anytime) to travel into World 2.
+- **Reactive HUD & NPCs:** Nearby villagers, space crew, and the Elder cheer on good events and boo on mistakes (4 s cooldown). An untouchable Top Dragon taunts on mistakes (6 s cooldown), grumbles on diamond pickups, and gives idle taunts.
 
 ## Controls
 
-| Action | Keys |
-| :--- | :--- |
-| Move | `A` / `D` or Left / Right |
-| Jump | `Space`, `W`, `Z`, or Up |
-| Pause | `Esc` or `P` |
-| Restart level | `R` |
-| Unlock all levels (Level Select) | `U` |
-| Tuning panel | `~` (backtick) |
-| Erase saved progress | `R` twice on the title screen |
+| Action | Keys | Notes |
+| :--- | :--- | :--- |
+| Move | `A` / `D` or `ArrowLeft` / `ArrowRight` | Also navigates Level Select |
+| Jump | `Space`, `Z`, `W`, or `ArrowUp` | Variable height; stomp Purple Dragons |
+| Duck / drop through | `S` or `ArrowDown` | Drop through one-way platforms |
+| Sword | `X` or `J` | Levels 1-2 & 1-3 (hits both directions, 0.35 s cooldown) |
+| Gravity Gun | `C` or `K` | Levels 2-1 & 2-2 (hurls nearest space rock, 0.5 s cooldown) |
+| Mute / Unmute | `M` | Mutes all synthesized audio and narration (persisted) |
+| Confirm / Skip | `Enter` | Starts levels, advances Result, skips Intro/Travel/Ending |
+| Restart level | `R` | Restarts from level start and clears checkpoint (twice on Title resets save) |
+| Pause / Quit | `Esc` or `P`, then `Q` | Pauses gameplay; `Q` returns to Level Select |
+| Tuning panel | `~` or `` ` `` | Live physics tuning panel |
+| Judge unlock | `U` (on Level Select) | Immediately unlocks all 5 levels |
 
-Touch devices get on-screen controls automatically. The base game ships silent on purpose; adding sound and music is [Challenge 11](docs/CHALLENGES.md#challenge-11--give-it-a-voice).
+## Asset Credits
 
-## Hackathon rules and judging
+- **Visuals:** All sprites, tiles, effects, and cutscene art are procedurally generated at runtime on HTML5 Canvas in `src/core/textures.ts` and `src/core/background.ts`.
+- **Audio:** All sound effects and melodies are synthesised in code via the Web Audio API (`src/systems/SoundManager.ts`); intro narration uses the browser Web Speech API when available with on-screen captions and silent fallback.
 
-- **Time and cutoff:** 5 hours. The top 50 teams qualify for the Onsite Final.
-- **AI coding assistants:** Cursor, Copilot, Claude, Codex, and similar tools are allowed. Test and understand every change you submit.
-- **Originality rule:** Copying tutorial examples from [docs/CHALLENGES.md](docs/CHALLENGES.md) (`Bouncer`, `Gem`, `npc.keeper`) unchanged only meets the minimum `R3`/`R4` baseline. High Creativity scores require original mechanics, enemies, level design, or visual identity.
-- **Deliverables:** Your GitHub repository (or project folder), a **2 to 5 minute demo or explanatory video** showing your changes and gameplay, and a short change summary in your README (plus offline AI proof if you implement the AI track; a live URL is optional).
+## AI Behavior (Living Reactions — Online & Offline)
 
-### Scoring rubric (100% Base + Up to 15% Bonus)
+- **What it does:** At level start and after every 3rd death in the same level, `src/ai/reactions.ts` builds a compact run context and sends a fire-and-forget `askLines` request via `src/ai/client.ts` to refresh NPC cheer/boo and Top Dragon taunt lines. Replies are sanitised (trimmed, stripped of markup/emojis, max 70 chars, 2–6 unique safe lines) and throttled (`>= 20 s` apart, 1 request in flight).
+- **How to enable:** Create a `.env.local` file (never commit it) with:
+  ```env
+  VITE_AI_BASE_URL=/llm/v1
+  VITE_AI_API_KEY=
+  VITE_AI_MODEL=auto
+  FREELLMAPI_URL=http://localhost:3001
+  ```
+- **Offline fallback:** The game ships with authored lines in `src/ai/lines.ts` (`>= 4` lines per character and mood). If the AI server is offline, times out, or returns an invalid reply, the session switches silently to built-in lines with zero stalls or errors. Check the Pause menu status line (`Reactions: AI live` vs `Reactions: built-in lines`).
 
-| Criterion | Weight | What judges look for |
-| :--- | :---: | :--- |
-| Gameplay and Fun | 30% | Playable, readable, fair progression, enjoyable for a first-time player |
-| Technical Execution | 25% | Clean data-driven code, zero console errors, passes `npm run check` |
-| Creativity and Identity | 25% | Original mechanics, enemies, level ideas, art, or theme |
-| Craft and Polish | 20% | Controls, visual readability, juice, feedback, audio |
-| AI Integration (Optional Bonus) | Up to +15% | Runtime AI feature (dialogue, levels, cast) with graceful offline fallback |
+## Verification
 
-A strong non-AI game competes at full 100% weight. If you add AI, the game must still boot and finish with the AI gateway switched off.
-
-## What is in the box
-
-- **1-1 "First Steps"** and **1-2 "The Toolkit"**, plus `_template.json` for new levels.
-- **Procedural canvas art** in `src/core/textures.ts`, plus ready-to-load PNG examples in `public/assets/`.
-- **Live tuning panel** (`~`) to adjust gravity, jump height, and acceleration during play.
-- **Level validator** (`npm run validate`) checking ragged maps, unknown legend characters, spawns inside walls, and missing goals.
-- **Unit and E2E tests** via Vitest and Playwright (`tests/`).
-- **Optional AI seam** in `src/ai/client.ts` (`ask`, `askJson`, `askLines`, `25 s` timeout) wired through Vite's `/llm` dev proxy for FreeLLMAPI or any OpenAI-compatible `/v1` endpoint. Read [docs/AI.md](docs/AI.md) before using it.
-
-## Project map
-
-```text
-src/
-  main.ts                 Phaser config + scene list
-  types.ts                shared, Phaser-free data types
-  ai/client.ts            optional OpenAI-compatible client (unused by default)
-  config/                 game size, depth, physics tuning, themes
-  core/                   event bus, entity registry, procedural art, animations
-  content/                hero spec + custom entity registrations
-  data/legend.ts          map character -> tile kind rules
-  entities/               Player, Enemy, Walker, Coin, Npc, Goal, MovingPlatform
-  levels/                 worlds.ts + world1/*.json
-  scenes/                 Boot, Title, LevelSelect, Game, HUD, Pause, Result
-  systems/                input, save, run state, level builder
-  ui/                     Button, TuningPanel, TouchControls
-  utils/                  math, level validation
-public/
-  assets/                 custom character PNGs
-  audio/                  optional sound files (Challenge 11)
-scripts/
-  validate-levels.ts      level JSON validator
-  verify-submission.ts    one-command pre-submission check (npm run check)
-docs/                     CHALLENGES.md, CHARACTERS.md, AI.md, EXTENDING.md, LEVEL_FORMAT.md, TUNING.md, ASSETS.md, Decodify_Problem_Statement.pdf
+```bash
+npm install
+npm run check
 ```
-
-## Common tasks
-
-| I want to... | Do this |
-| :--- | :--- |
-| Draw a character | Put art in `public/assets/`, load in `PreloadScene`, point a texture key at it |
-| Change the hero's look | Draw a 256x32 sheet and point `PLAYER_SPEC.texture` at it |
-| Change how the hero moves | Subclass `Player` and return it from `createPlayer` |
-| Add an NPC | Add `"type": "npc.keeper"` in level JSON, or register a type in `src/content/index.ts` |
-| Add an enemy | Copy `Walker`, change `tick()`, register in `src/content/index.ts` |
-| Add a level | Copy `_template.json`, import and add it in `src/levels/worlds.ts` |
-| Change physics feel | Press `~` and tune live, then copy values into `src/config/physics.ts` |
-| Add sound | Follow [CHALLENGES.md](docs/CHALLENGES.md#challenge-11--give-it-a-voice) |
-| Add runtime AI (Bonus) | Follow [docs/AI.md](docs/AI.md) |
-
-## Scripts and submission check
-
-Run `npm run check` before submitting. It verifies that the `Decodify` name is intact, checks `src/` for hardcoded API keys, and runs `validate`, `typecheck`, `test`, and `build`.
-
-| Command | What it does |
-| :--- | :--- |
-| `npm run dev` | Start Vite dev server with hot reload |
-| `npm run check` | Run Decodify identity check, secret scan, `validate`, `typecheck`, `test`, and `build` |
-| `npm run build` | Type-check and build static files into `dist/` |
-| `npm run preview` | Serve the production build locally |
-| `npm run typecheck` | Run `tsc --noEmit` |
-| `npm test` | Run Vitest unit tests |
-| `npm run test:e2e` | Run Playwright smoke test (`npx playwright install chromium` once) |
-| `npm run validate` | Validate every level JSON |
-| `npm run format` | Run Prettier across the project |
-
-## Deploying (optional)
-
-`vite.config.ts` sets `base: './'`, so `dist/` works on Vercel, Netlify, or GitHub Pages. Never commit `.env.local` or put real provider keys in `VITE_` variables.
-
-## Note for organizers and judges
-
-Read [docs/Decodify_Problem_Statement.pdf](docs/Decodify_Problem_Statement.pdf) and [docs/CHALLENGES.md](docs/CHALLENGES.md) before kickoff. On Level Select, press **`U`** to unlock every level in a team's build immediately so you can reach custom levels in seconds.

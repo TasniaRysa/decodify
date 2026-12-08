@@ -1,21 +1,32 @@
+import { sound } from '@/systems/SoundManager';
+
 /**
- * One global input abstraction: keyboard today, touch (and whatever you add)
- * behind the same four intents.
- *
- * Game code never asks "is Space down?" — it asks for the *intent*:
- * `input.left`, `input.right`, `input.jumpHeld`, `input.consumeJump()`.
+ * One global input abstraction: keyboard + touch behind clean intents.
  */
 
 const LEFT_KEYS = ['ArrowLeft', 'KeyA'];
 const RIGHT_KEYS = ['ArrowRight', 'KeyD'];
 const DOWN_KEYS = ['ArrowDown', 'KeyS'];
 const JUMP_KEYS = ['Space', 'KeyZ', 'KeyW', 'ArrowUp'];
+const SWORD_KEYS = ['KeyX', 'KeyJ'];
+const GRAVITY_KEYS = ['KeyC', 'KeyK'];
+const MUTE_KEYS = ['KeyM'];
 
-const CAPTURED = new Set([...LEFT_KEYS, ...RIGHT_KEYS, ...DOWN_KEYS, ...JUMP_KEYS]);
+const CAPTURED = new Set([
+  ...LEFT_KEYS,
+  ...RIGHT_KEYS,
+  ...DOWN_KEYS,
+  ...JUMP_KEYS,
+  ...SWORD_KEYS,
+  ...GRAVITY_KEYS,
+  ...MUTE_KEYS,
+]);
 
 class InputManager {
   private held = new Set<string>();
   private jumpQueued = false;
+  private swordQueued = false;
+  private gravityQueued = false;
   private touch = { left: false, right: false, jump: false };
 
   constructor() {
@@ -26,11 +37,15 @@ class InputManager {
   }
 
   private onKeyDown = (event: KeyboardEvent): void => {
+    sound.unlock();
     if (CAPTURED.has(event.code)) {
       event.preventDefault();
       if (event.repeat) return;
       this.held.add(event.code);
       if (JUMP_KEYS.includes(event.code)) this.jumpQueued = true;
+      if (SWORD_KEYS.includes(event.code)) this.swordQueued = true;
+      if (GRAVITY_KEYS.includes(event.code)) this.gravityQueued = true;
+      if (MUTE_KEYS.includes(event.code)) sound.toggleMute();
     }
   };
 
@@ -63,18 +78,27 @@ class InputManager {
     return this.touch.jump || JUMP_KEYS.some((k) => this.held.has(k));
   }
 
-  /**
-   * Returns true exactly once per jump press. The player calls this every
-   * frame; the result feeds the jump buffer.
-   */
   consumeJump(): boolean {
     if (!this.jumpQueued) return false;
     this.jumpQueued = false;
     return true;
   }
 
+  consumeSword(): boolean {
+    if (!this.swordQueued) return false;
+    this.swordQueued = false;
+    return true;
+  }
+
+  consumeGravity(): boolean {
+    if (!this.gravityQueued) return false;
+    this.gravityQueued = false;
+    return true;
+  }
+
   /** Called by on-screen touch buttons. */
   setTouch(action: 'left' | 'right' | 'jump', down: boolean): void {
+    sound.unlock();
     this.touch[action] = down;
     if (action === 'jump' && down) this.jumpQueued = true;
   }
@@ -82,6 +106,8 @@ class InputManager {
   /** Drop transient state between levels so a held key does not leak. */
   clearTransient(): void {
     this.jumpQueued = false;
+    this.swordQueued = false;
+    this.gravityQueued = false;
   }
 
   destroy(): void {

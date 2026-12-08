@@ -1,9 +1,13 @@
 import Phaser from 'phaser';
 import { DEPTH } from '@/config/game';
 import { TUNING } from '@/config/physics';
+import { TEX } from '@/core/textures';
+import { abilitiesForLevel, type LevelAbilities } from '@/systems/EconomySystem';
 import { input } from '@/systems/InputManager';
+import { sound } from '@/systems/SoundManager';
 import { approach } from '@/utils/math';
 import type { PlayerSpec } from '@/content/player';
+import type { GameScene } from '@/scenes/GameScene';
 
 export const PLAYER_ANIM = {
   idle: 'player-idle',
@@ -13,35 +17,35 @@ export const PLAYER_ANIM = {
   hurt: 'player-hurt',
 } as const;
 
+const SWORD_COOLDOWN_MS = 350;
+const GRAVITY_GUN_COOLDOWN_MS = 500;
+const GRAVITY_GUN_RANGE_PX = 240;
+
 /**
- * The reference character controller.
- *
- * The feel comes from four things working together:
- *   1. acceleration toward a target speed (not instant velocity)
- *   2. a variable-height jump (release early to cut the jump)
- *   3. coyote time (jump shortly after leaving a ledge)
- *   4. a jump buffer (press slightly before landing)
- *
- * All numbers live in src/config/physics.ts and are live-editable with `~`.
- *
- * Want your own hero? Subclass this in src/content/player.ts and override
- * `update()` — see docs/EXTENDING.md.
+ * The girl protagonist controller.
+ * - Jump always enabled
+ * - Sword (`X` or `J`) in Levels 2 and 3 (0.35s cooldown, hits forward & backward at once)
+ * - Gravity Gun (`C` or `K`) in Levels 4 and 5 (0.5s cooldown, hurls nearest space rock)
  */
 export class Player extends Phaser.Physics.Arcade.Sprite {
   declare body: Phaser.Physics.Arcade.Body;
 
   readonly spec: PlayerSpec;
+  readonly abilities: LevelAbilities;
   dead = false;
 
   private coyote = 0;
   private buffer = 0;
   private jumpCutDone = true;
   private invulnUntil = 0;
+  private swordReadyAt = 0;
+  private gravityReadyAt = 0;
   private facing = 1;
 
-  constructor(scene: Phaser.Scene, x: number, y: number, spec: PlayerSpec) {
+  constructor(scene: Phaser.Scene, x: number, y: number, spec: PlayerSpec, levelId = '1-1') {
     super(scene, x, y, spec.texture, spec.anims.idle[0] ?? 0);
     this.spec = spec;
+    this.abilities = abilitiesForLevel(levelId);
 
     scene.add.existing(this);
     scene.physics.add.existing(this);
@@ -62,21 +66,24 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     return time < this.invulnUntil;
   }
 
+  clearInvulnerability(): void {
+    this.invulnUntil = 0;
+    this.setAlpha(1);
+    this.clearTint();
+  }
+
   override update(time: number, delta: number): void {
     if (this.dead) return;
 
     const dt = Math.min(delta, 40) / 1000;
     const onGround = this.body.blocked.down;
 
-    // Terminal velocity is enforced here so the tuning panel can change it.
     this.body.setMaxVelocity(TUNING.maxRun * 2.2, TUNING.maxFall);
 
-    // --- coyote time + jump buffer -------------------------------------
     this.coyote = onGround ? TUNING.coyoteMs : Math.max(0, this.coyote - delta);
     if (input.consumeJump()) this.buffer = TUNING.jumpBufferMs;
     else this.buffer = Math.max(0, this.buffer - delta);
 
-    // --- horizontal movement -------------------------------------------
     const dir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
     const target = dir * TUNING.maxRun;
     const accel = onGround ? (dir !== 0 ? TUNING.runAccel : TUNING.runDecel) : TUNING.airAccel;
@@ -87,25 +94,34 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       this.setFlipX(dir < 0);
     }
 
-    // --- jump ------------------------------------------------------------
-    // A grounded jump wins. If there is no coyote time left, the subclass gets
-    // a chance to spend the press on an air jump instead.
     if (this.buffer > 0) {
       if (this.coyote > 0) {
         this.body.setVelocityY(-TUNING.jumpVelocity);
         this.buffer = 0;
         this.coyote = 0;
         this.jumpCutDone = false;
+        sound.playJump();
       } else if (this.tryAirJump()) {
         this.buffer = 0;
         this.jumpCutDone = false;
       }
     }
 
-    // Release early => shorter hop. Only cut once per jump.
     if (!input.jumpHeld && !this.jumpCutDone && this.body.velocity.y < 0) {
       this.body.setVelocityY(this.body.velocity.y * TUNING.jumpCut);
       this.jumpCutDone = true;
+    }
+
+    // --- Sword (Levels 2 & 3) -------------------------------------------
+    if (input.consumeSword() && this.abilities.sword && time >= this.swordReadyAt) {
+      this.swordReadyAt = time + SWORD_COOLDOWN_MS;
+      this.performSwordSwing(time);
+    }
+
+    // --- Gravity Gun (Levels 4 & 5) -------------------------------------
+    if (input.consumeGravity() && this.abilities.gravityGun && time >= this.gravityReadyAt) {
+      this.gravityReadyAt = time + GRAVITY_GUN_COOLDOWN_MS;
+      this.performGravityGun();
     }
 
     // --- animation -------------------------------------------------------
@@ -122,19 +138,66 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.setAlpha(this.isInvulnerable(time) ? 0.45 + 0.25 * Math.sin(time / 55) : 1);
   }
 
+  private performSwordSwing(time: number): void {
+    sound.playSwordSwing();
+    const slash = this.scene.add
+      .image(this.x, this.y + 2, TEX.swordSlash)
+      .setDepth(DEPTH.effects)
+      .setScale(1.15, 1.1);
+
+    this.scene.tweens.add({
+      targets: slash,
+      scaleX: 1.45,
+      alpha: 0,
+      duration: 180,
+      onComplete: () => slash.destroy(),
+    });
+
+    const gameScene = this.scene as GameScene;
+    gameScene.resolveSwordSwing(this.x, this.y, 58, 34, time);
+  }
+
+  private performGravityGun(): void {
+    const gameScene = this.scene as GameScene;
+    const rock = gameScene.findNearestReadyRock(this.x, this.y, GRAVITY_GUN_RANGE_PX);
+
+    // Visual cyan pulse ring even if no rock is in range
+    const ring = this.scene.add
+      .circle(this.x + this.facing * 14, this.y, 8, 0x64dfdf, 0.35)
+      .setStrokeStyle(2, 0x64dfdf, 0.9)
+      .setDepth(DEPTH.effects);
+    this.scene.tweens.add({
+      targets: ring,
+      radius: 26,
+      alpha: 0,
+      duration: 200,
+      onComplete: () => ring.destroy(),
+    });
+
+    if (!rock) return;
+
+    sound.playGravityGun();
+    const beam = this.scene.add
+      .line(0, 0, this.x, this.y, rock.x, rock.y, 0x64dfdf, 0.9)
+      .setOrigin(0)
+      .setLineWidth(3)
+      .setDepth(DEPTH.effects);
+    this.scene.tweens.add({
+      targets: beam,
+      alpha: 0,
+      duration: 160,
+      onComplete: () => beam.destroy(),
+    });
+
+    rock.throwInDirection(this.facing);
+  }
+
   /** A stomp bounce. Refills the jump so chaining feels good. */
   bounce(strength = TUNING.stompBounce): void {
     this.body.setVelocityY(-strength);
     this.jumpCutDone = true;
   }
 
-  /**
-   * Extension hook for extra air jumps.
-   *
-   * The default does nothing. Override it in a `Player` subclass, apply your
-   * own upward velocity, and return `true` when you have handled the press.
-   * See docs/CHALLENGES.md, challenge 8.
-   */
   protected tryAirJump(): boolean {
     return false;
   }
@@ -144,9 +207,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.jumpCutDone = false;
   }
 
-  /**
-   * Take a hit. Returns false when still invulnerable (nothing happened).
-   */
+  /** Take a hit. Returns false when still invulnerable. */
   hurt(fromX: number, time: number): boolean {
     if (this.dead || this.isInvulnerable(time)) return false;
 
@@ -156,25 +217,27 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.play(PLAYER_ANIM.hurt, true);
 
     this.setTint(0xff8a8a);
-    this.scene.time.delayedCall(150, () => this.clearTint());
+    this.scene.time.delayedCall(150, () => {
+      if (this.active) this.clearTint();
+    });
     return true;
   }
 
-  /** Death animation. The scene decides when to restart. */
+  /** Death animation before checkpoint respawn. */
   kill(): void {
     if (this.dead) return;
     this.dead = true;
     this.body.checkCollision.none = true;
-    this.body.setVelocity(0, -260);
+    this.body.setVelocity(0, -240);
     this.body.setAllowGravity(true);
     this.play(PLAYER_ANIM.hurt, true);
     this.setTint(0xff6b6b);
     this.scene.tweens.add({
       targets: this,
       alpha: 0,
-      y: this.y - 48,
-      duration: 550,
-      delay: 120,
+      y: this.y - 36,
+      duration: 420,
+      delay: 80,
     });
   }
 }

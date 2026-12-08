@@ -5,11 +5,15 @@ import '@/content';
 import { GAME } from '@/config/game';
 import { TUNING } from '@/config/physics';
 import { BootScene, PreloadScene, TitleScene } from '@/scenes/BootScene';
+import { EndingScene } from '@/scenes/EndingScene';
 import { GameScene } from '@/scenes/GameScene';
 import { HudScene } from '@/scenes/HudScene';
+import { IntroScene } from '@/scenes/IntroScene';
 import { LevelSelectScene } from '@/scenes/LevelSelectScene';
 import { PauseScene } from '@/scenes/PauseScene';
 import { ResultScene } from '@/scenes/ResultScene';
+import { RocketShopScene } from '@/scenes/RocketShopScene';
+import { RocketTravelScene } from '@/scenes/RocketTravelScene';
 
 const config: Phaser.Types.Core.GameConfig = {
   type: Phaser.AUTO,
@@ -27,7 +31,6 @@ const config: Phaser.Types.Core.GameConfig = {
     default: 'arcade',
     arcade: {
       gravity: { x: 0, y: TUNING.gravity },
-      // Flip this to true to see every collision body. Very useful.
       debug: false,
     },
   },
@@ -35,10 +38,14 @@ const config: Phaser.Types.Core.GameConfig = {
     BootScene,
     PreloadScene,
     TitleScene,
+    IntroScene,
     LevelSelectScene,
     GameScene,
     HudScene,
     PauseScene,
+    RocketShopScene,
+    RocketTravelScene,
+    EndingScene,
     ResultScene,
   ],
 };

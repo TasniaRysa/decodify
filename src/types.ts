@@ -49,7 +49,7 @@ export interface LevelDef {
   hint?: string;
 }
 
-export type ThemeName = 'meadow' | 'cave' | 'dusk';
+export type ThemeName = 'meadow' | 'cave' | 'dusk' | 'village' | 'space';
 
 /** Theme colours + which tile textures to draw. */
 export interface Theme {
@@ -60,17 +60,33 @@ export interface Theme {
   accent: number;
 }
 
+export type ReactionEventKind =
+  | 'enemy:killed'
+  | 'boss:hit'
+  | 'diamond:collected'
+  | 'checkpoint:crossed'
+  | 'level:complete'
+  | 'player:damaged'
+  | 'player:pit'
+  | 'player:death';
+
 /** Payloads for the global event bus. Add your own events here. */
 export interface GameEvents {
   'coins:changed': { coins: number };
   'lives:changed': { lives: number };
+  'diamonds:changed': { diamonds: number; total: number };
   'score:changed': { score: number };
+  'boss:health': { visible: boolean; name: string; units: number; maxUnits: number };
+  'mute:changed': { muted: boolean };
+  'reaction:event': { kind: ReactionEventKind; x: number; y: number };
+  'topdragon:speak': { line: string; mood: 'taunt' | 'grumble' | 'idle' };
   'level:started': {
     levelId: string;
     name: string;
     hint?: string;
     lives: number;
     coins: number;
+    diamonds: number;
     score: number;
   };
   'level:complete': { levelId: string; coins: number; score: number; lives: number };
@@ -86,4 +102,8 @@ export interface RunResult {
   coins: number;
   score: number;
   lives: number;
+  timeMs?: number;
+  deaths?: number;
+  diamonds?: number;
+  perfectRestore?: boolean;
 }

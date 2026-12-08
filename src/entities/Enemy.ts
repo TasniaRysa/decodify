@@ -2,12 +2,7 @@ import Phaser from 'phaser';
 import { DEPTH } from '@/config/game';
 
 /**
- * Base class for anything the player can stomp.
- *
- * Subclasses implement `tick(time, delta)` and get physics, death handling and
- * a squashed "defeated" animation for free.
- *
- * Adding a new enemy is three small steps — see docs/CHALLENGES.md, challenge 2.
+ * Base class for enemies.
  */
 export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
   declare body: Phaser.Physics.Arcade.Body;
@@ -16,6 +11,14 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
   points = 100;
   /** How fast the enemy patrols, px/s. */
   speed = 60;
+  /** Whether landing on top kills this enemy. */
+  stompable = true;
+  /** Current hit points (1 for dragons, 2 for void drones). */
+  hp = 1;
+  /** Can be damaged by sword. */
+  swordVulnerable = true;
+  /** Can be damaged by thrown space rocks. */
+  rockVulnerable = true;
 
   constructor(scene: Phaser.Scene, x: number, y: number, texture: string, frame = 0) {
     super(scene, x, y, texture, frame);
@@ -32,7 +35,22 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
 
   protected abstract tick(time: number, delta: number): void;
 
-  /** Stomped: flatten, fade, then remove. */
+  /** Apply `units` of damage; returns true if the enemy died. */
+  damage(units = 1): boolean {
+    if (!this.alive) return false;
+    this.hp = Math.max(0, this.hp - units);
+    if (this.hp <= 0) {
+      this.kill();
+      return true;
+    }
+    this.setTint(0xffffff);
+    this.scene.time.delayedCall(120, () => {
+      if (this.alive) this.clearTint();
+    });
+    return false;
+  }
+
+  /** Defeated: flatten, fade, then remove. */
   kill(): void {
     if (!this.alive) return;
     this.alive = false;

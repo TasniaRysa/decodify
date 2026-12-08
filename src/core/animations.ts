@@ -3,8 +3,7 @@ import { TEX } from '@/core/textures';
 import type { PlayerSpec } from '@/content/player';
 
 /**
- * Animation definitions, built from the player spec so that swapping the hero
- * sheet is a data change rather than a code change.
+ * Animation definitions built from the player spec and enemy texture strips.
  */
 export function registerAnimations(scene: Phaser.Scene, spec: PlayerSpec): void {
   const frames = (indices: number[]) => indices.map((frame) => ({ key: spec.texture, frame }));
@@ -15,14 +14,23 @@ export function registerAnimations(scene: Phaser.Scene, spec: PlayerSpec): void 
   create(scene, 'player-fall', frames(spec.anims.fall), 1, 0);
   create(scene, 'player-hurt', frames(spec.anims.hurt), 1, 0);
 
+  createStrip(scene, 'walker-walk', TEX.walker, 6);
+  createStrip(scene, 'purple-dragon-fly', TEX.purpleDragon, 6);
+  createStrip(scene, 'red-dragon-fly', TEX.redDragon, 8);
+  createStrip(scene, 'void-drone-hover', TEX.voidDrone, 6);
+  createStrip(scene, 'dragon-boss-idle', TEX.dragonBoss, 4);
+  createStrip(scene, 'volcano-man-idle', TEX.volcanoMan, 4);
+}
+
+function createStrip(scene: Phaser.Scene, key: string, tex: string, frameRate: number): void {
   create(
     scene,
-    'walker-walk',
+    key,
     [
-      { key: TEX.walker, frame: 0 },
-      { key: TEX.walker, frame: 1 },
+      { key: tex, frame: 0 },
+      { key: tex, frame: 1 },
     ],
-    6,
+    frameRate,
     -1,
   );
 }

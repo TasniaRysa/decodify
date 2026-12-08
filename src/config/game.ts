@@ -34,10 +34,14 @@ export const SCENES = {
   BOOT: 'Boot',
   PRELOAD: 'Preload',
   TITLE: 'Title',
+  INTRO: 'Intro',
   LEVEL_SELECT: 'LevelSelect',
   GAME: 'Game',
   HUD: 'Hud',
   PAUSE: 'Pause',
+  ROCKET_SHOP: 'RocketShop',
+  ROCKET_TRAVEL: 'RocketTravel',
+  ENDING: 'Ending',
   RESULT: 'Result',
 } as const;
 

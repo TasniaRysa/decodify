@@ -2,14 +2,27 @@ import Phaser from 'phaser';
 import { DEPTH, GAME, SCENES } from '@/config/game';
 import { bus } from '@/core/EventBus';
 import { getLevel, nextLevel } from '@/levels/worlds';
+import { TOTAL_DIAMONDS } from '@/systems/EconomySystem';
 import { gameState } from '@/systems/GameState';
 import { save } from '@/systems/SaveManager';
 import { Button } from '@/ui/Button';
 import type { RunResult } from '@/types';
 
-/** End-of-level / game-over screen. */
+function formatTime(ms: number): string {
+  const totalSec = Math.max(0, ms / 1000);
+  const mins = Math.floor(totalSec / 60);
+  const secs = (totalSec % 60).toFixed(1).padStart(4, '0');
+  return `${mins}:${secs}`;
+}
+
+/**
+ * End-of-level / completion screen:
+ * - Shows run time, death count, diamonds out of 5, and coins.
+ * - Earns a "Perfect Restore" badge when 5 / 5 diamonds are collected.
+ * - Routes Level 1-3 completion into RocketShopScene.
+ */
 export class ResultScene extends Phaser.Scene {
-  private result!: RunResult;
+  result!: RunResult;
 
   constructor() {
     super(SCENES.RESULT);
@@ -17,30 +30,41 @@ export class ResultScene extends Phaser.Scene {
 
   create(data: RunResult): void {
     this.result = data;
-    const complete = data.outcome === 'complete';
     const level = getLevel(data.levelId);
     const next = nextLevel(data.levelId);
-    const best = save.bestFor(data.levelId);
+    const diamonds = data.diamonds ?? save.diamondCount();
+    const deaths = data.deaths ?? gameState.deaths;
+    const timeMs = data.timeMs ?? gameState.runTimeMs;
+    const perfectRestore = diamonds >= TOTAL_DIAMONDS;
+
+    if (data.levelId === '2-2') {
+      save.recordBestRun({ timeMs, deaths, diamonds });
+    }
 
     this.add
-      .rectangle(0, 0, GAME.WIDTH, GAME.HEIGHT, complete ? 0x10251c : 0x26141a, 0.92)
+      .rectangle(0, 0, GAME.WIDTH, GAME.HEIGHT, 0x10251c, 0.94)
       .setOrigin(0)
       .setDepth(DEPTH.background);
 
     this.add
-      .text(GAME.WIDTH / 2, 118, complete ? 'LEVEL COMPLETE' : 'GAME OVER', {
-        fontFamily: GAME.FONT,
-        fontSize: '54px',
-        fontStyle: 'bold',
-        color: complete ? '#b7f0c8' : '#ffb4b4',
-        stroke: '#0b1220',
-        strokeThickness: 8,
-      })
+      .text(
+        GAME.WIDTH / 2,
+        88,
+        data.levelId === '2-2' ? 'VICTORY — VILLAGE RESTORED' : 'LEVEL COMPLETE',
+        {
+          fontFamily: GAME.FONT,
+          fontSize: '44px',
+          fontStyle: 'bold',
+          color: '#b7f0c8',
+          stroke: '#0b1220',
+          strokeThickness: 8,
+        },
+      )
       .setOrigin(0.5)
       .setDepth(DEPTH.overlay);
 
     this.add
-      .text(GAME.WIDTH / 2, 172, level?.name ?? data.levelId, {
+      .text(GAME.WIDTH / 2, 138, level?.name ?? data.levelId, {
         fontFamily: GAME.FONT,
         fontSize: '20px',
         color: '#eaf3ff',
@@ -48,73 +72,101 @@ export class ResultScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setDepth(DEPTH.overlay);
 
-    const lines = complete
-      ? [
-          `Coins collected   ${data.coins}`,
-          `Score             ${data.score}`,
-          `Lives remaining   ${data.lives}`,
-        ]
-      : [`Coins collected   ${data.coins}`, `Score             ${data.score}`];
+    if (perfectRestore) {
+      this.add
+        .text(GAME.WIDTH / 2, 174, '★ PERFECT RESTORE BADGE (5/5 DIAMONDS) ★', {
+          fontFamily: GAME.MONO,
+          fontSize: '15px',
+          color: '#ffd166',
+          backgroundColor: '#1f2d40',
+          padding: { x: 12, y: 5 },
+        })
+        .setOrigin(0.5)
+        .setDepth(DEPTH.overlay);
+    }
+
+    const lines = [
+      `Run time          ${formatTime(timeMs)}`,
+      `Deaths            ${deaths}`,
+      `Diamonds          ${diamonds} / ${TOTAL_DIAMONDS}`,
+      `Wallet coins      ${save.walletCoins()}`,
+      `Score             ${data.score}`,
+    ];
 
     this.add
-      .text(GAME.WIDTH / 2, 236, lines.join('\n'), {
+      .text(GAME.WIDTH / 2, 206, lines.join('\n'), {
         fontFamily: GAME.MONO,
         fontSize: '17px',
         color: '#dbe7ff',
-        align: 'center',
+        align: 'left',
         lineSpacing: 8,
       })
       .setOrigin(0.5, 0)
       .setDepth(DEPTH.overlay);
 
-    if (complete && best) {
-      this.add
-        .text(
-          GAME.WIDTH / 2,
-          316,
-          `best on this level   ${best.coins} coins  ·  ${best.score} pts`,
-          {
-            fontFamily: GAME.MONO,
-            fontSize: '13px',
-            color: '#9fb4cc',
-          },
-        )
-        .setOrigin(0.5)
-        .setDepth(DEPTH.overlay);
-    }
+    const isShopStep = data.levelId === '1-3';
 
-    if (complete && next) {
+    if (isShopStep) {
+      new Button(this, GAME.WIDTH / 2, 392, 'Visit Rocket Shop (30 coins)', {
+        primary: true,
+        onClick: () => this.openRocketShop(),
+      });
+      new Button(this, GAME.WIDTH / 2, 450, 'Retry Dragon Boss', {
+        onClick: () => this.retry(),
+      });
+    } else if (next) {
       new Button(this, GAME.WIDTH / 2, 392, `Next: ${next.name}`, {
         primary: true,
         onClick: () => this.startNext(next.id),
       });
-      new Button(this, GAME.WIDTH / 2, 452, 'Retry this level', { onClick: () => this.retry() });
-    } else {
-      new Button(this, GAME.WIDTH / 2, 392, complete ? 'Back to level select' : 'Try again', {
-        primary: !complete,
-        onClick: () => (complete ? this.toSelect() : this.retry()),
+      new Button(this, GAME.WIDTH / 2, 450, 'Retry this level', {
+        onClick: () => this.retry(),
       });
-      new Button(this, GAME.WIDTH / 2, 452, 'Level select', { onClick: () => this.toSelect() });
+    } else {
+      new Button(this, GAME.WIDTH / 2, 392, 'Back to Level Select', {
+        primary: true,
+        onClick: () => this.toSelect(),
+      });
+      new Button(this, GAME.WIDTH / 2, 450, 'Replay this level', {
+        onClick: () => this.retry(),
+      });
     }
 
     this.add
       .text(
         GAME.WIDTH / 2,
-        GAME.HEIGHT - 26,
-        complete && next
-          ? 'ENTER  next      R  retry      ESC  level select'
-          : 'ENTER / ESC  level select      R  retry',
+        GAME.HEIGHT - 24,
+        isShopStep
+          ? 'ENTER  rocket shop      R  retry      ESC  level select'
+          : next
+            ? 'ENTER  next      R  retry      ESC  level select'
+            : 'ENTER / ESC  level select      R  retry',
         { fontFamily: GAME.MONO, fontSize: '12px', color: '#c9d6e8' },
       )
       .setOrigin(0.5)
       .setDepth(DEPTH.overlay);
 
-    this.input.keyboard?.on('keydown-ENTER', () => {
-      if (complete && next) this.startNext(next.id);
+    const onEnter = () => {
+      if (isShopStep) this.openRocketShop();
+      else if (next) this.startNext(next.id);
       else this.toSelect();
+    };
+    const onEsc = () => this.toSelect();
+    const onRetry = () => this.retry();
+
+    this.input.keyboard?.on('keydown-ENTER', onEnter);
+    this.input.keyboard?.on('keydown-ESC', onEsc);
+    this.input.keyboard?.on('keydown-R', onRetry);
+
+    this.events.once('shutdown', () => {
+      this.input.keyboard?.off('keydown-ENTER', onEnter);
+      this.input.keyboard?.off('keydown-ESC', onEsc);
+      this.input.keyboard?.off('keydown-R', onRetry);
     });
-    this.input.keyboard?.on('keydown-ESC', () => this.toSelect());
-    this.input.keyboard?.on('keydown-R', () => this.retry());
+  }
+
+  private openRocketShop(): void {
+    this.scene.start(SCENES.ROCKET_SHOP);
   }
 
   private startNext(levelId: string): void {
@@ -123,7 +175,7 @@ export class ResultScene extends Phaser.Scene {
   }
 
   private retry(): void {
-    gameState.startRun(this.result.levelId);
+    gameState.startLevel(this.result.levelId);
     this.scene.start(SCENES.GAME, { levelId: this.result.levelId });
   }
 
