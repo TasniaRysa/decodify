@@ -73,14 +73,16 @@ export class SpaceRock extends Phaser.Physics.Arcade.Image {
     return this.rockState === 'thrown' && this.active;
   }
 
-  throwInDirection(dir: number): boolean {
+  throwInDirection(directionX: number, directionY = 0): boolean {
     if (!this.isReady()) return false;
+    const magnitude = Math.hypot(directionX, directionY) || 1;
+    const speed = 580;
     this.rockState = 'thrown';
     this.hoverTween?.stop();
     this.setAlpha(1);
     this.body.enable = true;
     this.body.setAllowGravity(false);
-    this.body.setVelocity(dir * 580, -18);
+    this.body.setVelocity((directionX / magnitude) * speed, (directionY / magnitude) * speed);
 
     // Schedule 3s respawn countdown from use
     this.respawnTimer?.remove();

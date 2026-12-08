@@ -7,6 +7,8 @@ import { sound } from '@/systems/SoundManager';
 const LEFT_KEYS = ['ArrowLeft', 'KeyA'];
 const RIGHT_KEYS = ['ArrowRight', 'KeyD'];
 const DOWN_KEYS = ['ArrowDown', 'KeyS'];
+const AIM_UP_KEYS = ['ArrowUp', 'KeyW', 'Numpad8'];
+const AIM_DOWN_KEYS = ['ArrowDown', 'KeyS', 'Numpad2'];
 const JUMP_KEYS = ['Space', 'KeyZ', 'KeyW', 'ArrowUp'];
 const SWORD_KEYS = ['KeyX', 'KeyJ'];
 const GRAVITY_KEYS = ['KeyC', 'KeyK'];
@@ -16,6 +18,8 @@ const CAPTURED = new Set([
   ...LEFT_KEYS,
   ...RIGHT_KEYS,
   ...DOWN_KEYS,
+  ...AIM_UP_KEYS,
+  ...AIM_DOWN_KEYS,
   ...JUMP_KEYS,
   ...SWORD_KEYS,
   ...GRAVITY_KEYS,
@@ -71,6 +75,16 @@ class InputManager {
 
   get down(): boolean {
     return DOWN_KEYS.some((k) => this.held.has(k));
+  }
+
+  /** Aim with the movement keys while firing the Gravity Gun. */
+  aimVector(facing: number): { x: number; y: number } {
+    let x = (this.right ? 1 : 0) - (this.left ? 1 : 0);
+    let y = (AIM_DOWN_KEYS.some((k) => this.held.has(k)) ? 1 : 0) -
+      (AIM_UP_KEYS.some((k) => this.held.has(k)) ? 1 : 0);
+    if (x === 0 && y === 0) x = facing;
+    const length = Math.hypot(x, y) || 1;
+    return { x: x / length, y: y / length };
   }
 
   /** True while a jump button is held — used for variable jump height. */
