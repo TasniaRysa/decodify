@@ -3,7 +3,6 @@ import { DEPTH, GAME, SCENES } from '@/config/game';
 import { TEX } from '@/core/textures';
 import { ROCKET_PRICE, canAffordRocket } from '@/systems/EconomySystem';
 import { save } from '@/systems/SaveManager';
-import { sound } from '@/systems/SoundManager';
 import { Button } from '@/ui/Button';
 
 /**
@@ -129,7 +128,6 @@ export class RocketShopScene extends Phaser.Scene {
     const res = save.spendForRocket();
     if (!res.purchased) return;
     save.unlock('2-1');
-    sound.playRocketLaunch();
-    this.scene.start(SCENES.ROCKET_TRAVEL);
+    this.scene.start(SCENES.STORY, { beat: 'timeline', next: SCENES.ROCKET_TRAVEL });
   }
 }

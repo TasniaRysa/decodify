@@ -238,6 +238,12 @@ export class EndingScene extends Phaser.Scene {
     if (this.done) return;
     this.done = true;
     sound.stopMusic();
+    // The family reunion belongs to the successful (all diamonds) ending only.
+    const diamonds = this.result.diamonds ?? save.diamondCount();
+    if (endingForDiamonds(diamonds) === 'restored') {
+      this.scene.start(SCENES.STORY, { beat: 'reunion', next: SCENES.RESULT, nextData: this.result });
+      return;
+    }
     this.scene.start(SCENES.RESULT, this.result);
   }
 }

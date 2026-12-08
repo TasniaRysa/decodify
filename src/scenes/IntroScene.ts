@@ -422,6 +422,6 @@ export class IntroScene extends Phaser.Scene {
     this.skipped = true;
     sound.stopMusic();
     sound.stopNarration();
-    this.scene.start(SCENES.LEVEL_SELECT);
+    this.scene.start(SCENES.STORY, { beat: 'mission', next: SCENES.LEVEL_SELECT });
   }
 }

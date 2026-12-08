@@ -44,6 +44,10 @@ async function bootToLevel(page: Page): Promise<void> {
   expect(await activeScenes(page)).toContain('Intro');
 
   await page.keyboard.press('Enter');
+  await page.waitForTimeout(600);
+  expect(await activeScenes(page)).toContain('Story');
+
+  await page.keyboard.press('Enter');
   await page.waitForTimeout(400);
   expect(await activeScenes(page)).toContain('LevelSelect');
 

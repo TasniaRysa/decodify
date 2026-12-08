@@ -15,6 +15,7 @@ import { PauseScene } from '@/scenes/PauseScene';
 import { ResultScene } from '@/scenes/ResultScene';
 import { RocketShopScene } from '@/scenes/RocketShopScene';
 import { RocketTravelScene } from '@/scenes/RocketTravelScene';
+import { StoryScene } from '@/scenes/StoryScene';
 
 const config: Phaser.Types.Core.GameConfig = {
   type: Phaser.AUTO,
@@ -40,6 +41,7 @@ const config: Phaser.Types.Core.GameConfig = {
     PreloadScene,
     TitleScene,
     IntroScene,
+    StoryScene,
     LevelSelectScene,
     GameScene,
     HudScene,

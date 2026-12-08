@@ -35,6 +35,7 @@ export const SCENES = {
   PRELOAD: 'Preload',
   TITLE: 'Title',
   INTRO: 'Intro',
+  STORY: 'Story',
   LEVEL_SELECT: 'LevelSelect',
   GAME: 'Game',
   HUD: 'Hud',

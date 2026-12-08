@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { DEPTH, GAME, SCENES } from '@/config/game';
 import { TEX } from '@/core/textures';
 import { gameState } from '@/systems/GameState';
+import { sound } from '@/systems/SoundManager';
 import { seededRandom } from '@/utils/math';
 
 const TRAVEL_DURATION_MS = 5200;
@@ -19,6 +20,7 @@ export class RocketTravelScene extends Phaser.Scene {
 
   create(): void {
     this.done = false;
+    sound.playRocketLaunch();
 
     this.add
       .rectangle(0, 0, GAME.WIDTH, GAME.HEIGHT, 0x070817)

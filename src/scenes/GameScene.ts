@@ -622,6 +622,12 @@ export class GameScene extends Phaser.Scene {
       return;
     }
 
+    // Clearing World 1 plays its ending scene before the results.
+    if (this.levelDef.id === '1-3') {
+      this.scene.start(SCENES.STORY, { beat: 'dragons', next: SCENES.RESULT, nextData: result });
+      return;
+    }
+
     this.scene.start(SCENES.RESULT, result);
   }
 
