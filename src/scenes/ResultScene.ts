@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { DEPTH, GAME, SCENES } from '@/config/game';
 import { bus } from '@/core/EventBus';
 import { getLevel, nextLevel } from '@/levels/worlds';
-import { TOTAL_DIAMONDS } from '@/systems/EconomySystem';
+import { TOTAL_DIAMONDS, endingForDiamonds, missingDiamondLevels } from '@/systems/EconomySystem';
 import { gameState } from '@/systems/GameState';
 import { save } from '@/systems/SaveManager';
 import { Button } from '@/ui/Button';
@@ -36,6 +36,9 @@ export class ResultScene extends Phaser.Scene {
     const deaths = data.deaths ?? gameState.deaths;
     const timeMs = data.timeMs ?? gameState.runTimeMs;
     const perfectRestore = diamonds >= TOTAL_DIAMONDS;
+    const finalLevel = data.levelId === '2-2';
+    const questIncomplete = finalLevel && endingForDiamonds(diamonds) === 'incomplete';
+    const missing = missingDiamondLevels(save.collectedDiamondLevels());
 
     if (data.levelId === '2-2') {
       save.recordBestRun({ timeMs, deaths, diamonds });
@@ -50,12 +53,16 @@ export class ResultScene extends Phaser.Scene {
       .text(
         GAME.WIDTH / 2,
         88,
-        data.levelId === '2-2' ? 'VICTORY — VILLAGE RESTORED' : 'LEVEL COMPLETE',
+        questIncomplete
+          ? 'ALL LEVELS CLEARED'
+          : finalLevel
+            ? 'VICTORY — VILLAGE RESTORED'
+            : 'LEVEL COMPLETE',
         {
           fontFamily: GAME.FONT,
           fontSize: '44px',
           fontStyle: 'bold',
-          color: '#b7f0c8',
+          color: questIncomplete ? '#ffb4a8' : '#b7f0c8',
           stroke: '#0b1220',
           strokeThickness: 8,
         },
@@ -80,6 +87,33 @@ export class ResultScene extends Phaser.Scene {
           color: '#ffd166',
           backgroundColor: '#1f2d40',
           padding: { x: 12, y: 5 },
+        })
+        .setOrigin(0.5)
+        .setDepth(DEPTH.overlay);
+    }
+
+    if (questIncomplete) {
+      this.add
+        .text(
+          GAME.WIDTH / 2,
+          174,
+          `QUEST INCOMPLETE: ${diamonds}/${TOTAL_DIAMONDS} diamonds. Missing: ${missing.join(', ')}`,
+          {
+            fontFamily: GAME.MONO,
+            fontSize: '15px',
+            color: '#ffd166',
+            backgroundColor: '#2a1215',
+            padding: { x: 12, y: 5 },
+          },
+        )
+        .setOrigin(0.5)
+        .setDepth(DEPTH.overlay);
+    } else if (!finalLevel && !save.hasDiamond(data.levelId)) {
+      this.add
+        .text(GAME.WIDTH / 2, 174, 'Diamond missed here. You need all 5 to restore the village.', {
+          fontFamily: GAME.MONO,
+          fontSize: '13px',
+          color: '#ffd166',
         })
         .setOrigin(0.5)
         .setDepth(DEPTH.overlay);

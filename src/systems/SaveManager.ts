@@ -198,6 +198,10 @@ export class SaveManager {
     return this.data.diamonds.length;
   }
 
+  collectedDiamondLevels(): string[] {
+    return [...(this.data.diamonds ?? [])];
+  }
+
   diamondCount(): number {
     return (this.data.diamonds ?? []).length;
   }

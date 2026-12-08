@@ -20,6 +20,11 @@ export const PLAYER_ANIM = {
 const SWORD_COOLDOWN_MS = 350;
 const GRAVITY_GUN_COOLDOWN_MS = 500;
 const GRAVITY_GUN_RANGE_PX = 240;
+/**
+ * Where the hand holds the weapon texture, as a fraction of its width.
+ * Both weapon textures are drawn pointing right with the grip at the left end.
+ */
+const WEAPON_GRIP_X = 0.15;
 
 /**
  * The girl protagonist controller.
@@ -64,7 +69,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       const isGun = this.abilities.gravityGun;
       this.weapon = scene.add
         .image(x, y, isGun ? TEX.gravityGun : TEX.sword)
-        .setOrigin(isGun ? 0.15 : 0.1, 0.5)
+        .setOrigin(WEAPON_GRIP_X, 0.5)
         .setScale(1.35)
         .setDepth(DEPTH.player + 1);
       this.once('destroy', () => this.weapon?.destroy());
@@ -81,7 +86,10 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     const kick = this.weaponKick;
     weapon.setVisible(!this.dead);
     weapon.setAlpha(this.alpha);
+    // Phaser mirrors a flipped texture about its centre, not about its origin.
+    // Mirror the origin too, otherwise a left-facing weapon pivots on its tip.
     weapon.setFlipX(f < 0);
+    weapon.setOrigin(f < 0 ? 1 - WEAPON_GRIP_X : WEAPON_GRIP_X, 0.5);
     weapon.setPosition(this.x + f * (isGun ? 6 - kick : 7), this.y + 3 + bob);
     // Idle sword is held up and forward so it reads clearly; the gun points ahead.
     const base = isGun ? 0 : -50;

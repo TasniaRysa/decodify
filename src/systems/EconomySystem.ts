@@ -53,3 +53,22 @@ export function buyRocket(walletCoins: number): PurchaseResult {
     coinsNeeded: 0,
   };
 }
+
+/** The five levels that each hide exactly one diamond. */
+export const DIAMOND_LEVEL_IDS = ['1-1', '1-2', '1-3', '2-1', '2-2'] as const;
+
+export type EndingKind = 'restored' | 'incomplete';
+
+/**
+ * Collecting all 5 diamonds is mandatory to restore the village.
+ * Finishing the last level with fewer than 5 plays the "incomplete" ending.
+ */
+export function endingForDiamonds(diamondCount: number): EndingKind {
+  return diamondCount >= TOTAL_DIAMONDS ? 'restored' : 'incomplete';
+}
+
+/** Level ids whose diamond has not been collected yet, in play order. */
+export function missingDiamondLevels(collected: readonly string[]): string[] {
+  const have = new Set(collected);
+  return DIAMOND_LEVEL_IDS.filter((id) => !have.has(id));
+}
