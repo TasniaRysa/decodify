@@ -35,6 +35,7 @@ After dragons attack and burn a quiet village—destroying homes and taking her 
 | Duck / drop through | `S` or `ArrowDown` | Drop through one-way platforms |
 | Sword | `X` or `J` | Levels 1-2 & 1-3 (hits both directions, 0.35 s cooldown) |
 | Gravity Gun | `C` or `K` | Levels 2-1 & 2-2 (hurls nearest space rock, 0.5 s cooldown) |
+| Coach tip | `H` | Asks the Elder / Crew for a tip about how you keep dying (3 s cooldown) |
 | Mute / Unmute | `M` | Mutes all synthesized audio and narration (persisted) |
 | Confirm / Skip | `Enter` | Starts levels, advances Result, skips Intro/Travel/Ending |
 | Restart level | `R` | Restarts from level start and clears checkpoint (twice on Title resets save) |
@@ -58,6 +59,15 @@ After dragons attack and burn a quiet village—destroying homes and taking her 
   FREELLMAPI_URL=http://localhost:3001
   ```
 - **Offline fallback:** The game ships with authored lines in `src/ai/lines.ts` (`>= 4` lines per character and mood). If the AI server is offline, times out, or returns an invalid reply, the session switches silently to built-in lines with zero stalls or errors. Check the Pause menu status line (`Reactions: AI live` vs `Reactions: built-in lines`).
+
+## AI Behavior 2: Death-Aware Coach (Smart Hints)
+
+- **What it does:** The game logs *why* you die in each level (`spikes`, `pit`, `fire`, `enemy`, `boss`, `projectile`). On your 2nd death in a level, then every 2nd death after that, or whenever you press `H`, the Elder (World 1) or the Crew (World 2) shows a short tip about that exact problem, e.g. repeated spike deaths get jump-timing advice.
+- **How the AI is used:** `src/ai/hints.ts` sends the level name, level goal, death cause and counts to the model through `askLines`-style `ask()` and requests 3 tips. They are cached, so the next tips appear instantly and cost no extra request.
+- **What the game guarantees:** Tips are sanitised (max 100 chars, no markup/emoji/blocked words, deduplicated) and checked against the level's abilities, so the coach never mentions a sword in a level without one, or the Gravity Gun outside World 2. The prompt lists only the controls the level really has.
+- **Never blocks play:** The tip shows after the respawn animation. If the model has not answered within 1.8 s, a hand-written tip is used and the late AI answer is cached for next time. Requests are throttled (>= 8 s apart, 1 in flight) and failures trigger a 30 s+ back-off, so a dead gateway costs nothing.
+- **Offline fallback:** `authoredHints()` has >= 2 hand-written tips for every cause and ability set. Pause menu shows `Coach tips: AI live` or `Coach tips: built-in`.
+- **Setup:** same `.env.local` as Living Reactions above. No extra config.
 
 ## Verification
 

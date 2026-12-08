@@ -12,6 +12,14 @@ import {
   reactionThrottle,
 } from '@/ai/reactions';
 import type { CharacterVoice } from '@/ai/lines';
+import {
+  coachName,
+  deathLog,
+  hintCoach,
+  shouldOfferHint,
+  type DeathCause,
+  type HintContext,
+} from '@/ai/hints';
 import type { Checkpoint } from '@/entities/Checkpoint';
 import type { Coin } from '@/entities/Coin';
 import type { Diamond } from '@/entities/Diamond';
@@ -26,7 +34,7 @@ import { DragonBoss } from '@/entities/bosses/DragonBoss';
 import { VolcanoMan } from '@/entities/bosses/VolcanoMan';
 import { getLevel, nextLevel } from '@/levels/worlds';
 import { CheckpointSystem } from '@/systems/CheckpointSystem';
-import { TOTAL_DIAMONDS } from '@/systems/EconomySystem';
+import { TOTAL_DIAMONDS, abilitiesForLevel } from '@/systems/EconomySystem';
 import { gameState } from '@/systems/GameState';
 import { input } from '@/systems/InputManager';
 import { LevelManager } from '@/systems/LevelManager';
@@ -66,6 +74,9 @@ export class GameScene extends Phaser.Scene {
 
   private finished = false;
   private dying = false;
+  /** Bumped on every create() so late AI tips from an old run are ignored. */
+  private runToken = 0;
+  private nextManualHintAt = 0;
   private tuning?: TuningPanel;
   private checkpointSystem = new CheckpointSystem();
   private startPos = { x: 64, y: 300 };
@@ -89,6 +100,9 @@ export class GameScene extends Phaser.Scene {
     this.platformPrev.clear();
     this.checkpointSystem.clear();
     gameState.startLevel(def.id);
+    deathLog.startLevel(def.id);
+    this.runToken += 1;
+    this.nextManualHintAt = 0;
     input.clearTransient();
 
     this.physics.world.gravity.y = TUNING.gravity;
@@ -165,7 +179,7 @@ export class GameScene extends Phaser.Scene {
 
     if (this.player.y > this.level.heightPx + 120) {
       this.triggerReaction('player:pit', this.player.x, this.player.y);
-      this.respawnPlayer();
+      this.respawnPlayer('pit');
     }
   }
 
@@ -242,7 +256,7 @@ export class GameScene extends Phaser.Scene {
 
     this.physics.add.overlap(this.player, this.groups.hazards, () => {
       this.triggerReaction('player:death', this.player.x, this.player.y);
-      this.respawnPlayer();
+      this.respawnPlayer('spikes');
     });
 
     this.physics.add.overlap(this.player, this.groups.springs, (_p, object) => {
@@ -268,6 +282,12 @@ export class GameScene extends Phaser.Scene {
         this.checkpointSystem.clear();
         this.scene.restart({ levelId: this.levelDef.id, skipBriefing: true });
       }
+    });
+    this.input.keyboard?.on('keydown-H', () => {
+      if (this.finished || this.dying || this.briefingOpen) return;
+      if (this.time.now < this.nextManualHintAt) return;
+      this.nextManualHintAt = this.time.now + 3000;
+      this.offerHint(deathLog.topCause() ?? 'unknown');
     });
     this.input.keyboard?.on('keydown-BACKTICK', () => {
       if (!this.tuning) this.tuning = new TuningPanel(this);
@@ -377,12 +397,12 @@ export class GameScene extends Phaser.Scene {
       return;
     }
 
-    this.hurtPlayerFrom(enemy.x);
+    this.hurtPlayerFrom(enemy.x, 'enemy');
   }
 
   private handleBossTouch(boss: DragonBoss | VolcanoMan): void {
     if (!boss.alive) return;
-    this.hurtPlayerFrom(boss.x);
+    this.hurtPlayerFrom(boss.x, 'boss');
   }
 
   private handleProjectileHit(proj: EnemyProjectile): void {
@@ -401,14 +421,14 @@ export class GameScene extends Phaser.Scene {
         this.player.hurt(px, this.time.now);
         this.cameras.main.shake(120, 0.006);
         this.triggerReaction('player:damaged', this.player.x, this.player.y);
-        if (!res.alive) this.respawnPlayer();
+        if (!res.alive) this.respawnPlayer('fire');
       } else {
         bus.emit('toast', { text: `Singed by dragon fire! (${gameState.fireHits}/3)` });
       }
       return;
     }
 
-    this.hurtPlayerFrom(px);
+    this.hurtPlayerFrom(px, 'projectile');
   }
 
   private handleRockHitsEnemy(rock: SpaceRock, enemy: Enemy): void {
@@ -434,7 +454,7 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
-  private hurtPlayerFrom(sourceX: number): void {
+  private hurtPlayerFrom(sourceX: number, cause: DeathCause = 'unknown'): void {
     if (!this.player.hurt(sourceX, this.time.now)) return;
     sound.playHurt();
     this.burstEffect(this.player.x, this.player.y, 0xff6b6b, 6);
@@ -444,7 +464,7 @@ export class GameScene extends Phaser.Scene {
     this.triggerReaction('player:damaged', this.player.x, this.player.y);
     if (!alive) {
       this.triggerReaction('player:death', this.player.x, this.player.y);
-      this.respawnPlayer();
+      this.respawnPlayer(cause);
     }
   }
 
@@ -464,14 +484,18 @@ export class GameScene extends Phaser.Scene {
    * Resets player hearts to 3, fire counter to 0, adds 1 death, and resets
    * active boss health.
    */
-  private respawnPlayer(): void {
+  private respawnPlayer(cause: DeathCause = 'unknown'): void {
     if (this.dying || this.finished) return;
     this.dying = true;
 
     sound.playHurt();
     this.player.kill();
     gameState.recordRespawn();
+    deathLog.record(this.levelDef.id, cause);
     this.cameras.main.shake(140, 0.009);
+
+    // AI Coach: after repeated deaths, give a tip about how the player keeps dying.
+    if (shouldOfferHint(gameState.levelDeaths)) this.offerHint(cause);
 
     // Trigger AI refresh after every 3rd death in the same level
     if (gameState.levelDeaths > 0 && gameState.levelDeaths % 3 === 0) {
@@ -598,6 +622,38 @@ export class GameScene extends Phaser.Scene {
         mood: 'taunt',
       });
     }
+  }
+
+  /**
+   * AI Coach: show a tip tailored to why the player keeps dying.
+   * Fire-and-forget. A hand-written tip appears if the model is slow or offline.
+   */
+  private offerHint(cause: DeathCause): void {
+    const expectedLevelId = this.levelDef.id;
+    const token = this.runToken;
+    const world = this.levelDef.world;
+    const abilities = abilitiesForLevel(expectedLevelId);
+
+    const ctx: HintContext = {
+      levelId: expectedLevelId,
+      levelName: this.levelDef.name,
+      world,
+      abilities: { sword: abilities.sword, gravityGun: abilities.gravityGun },
+      levelHint: this.levelDef.hint,
+      cause,
+      levelDeaths: gameState.levelDeaths,
+      causeCount: deathLog.count(cause),
+      hearts: gameState.lives,
+    };
+
+    void hintCoach.getHint(ctx, Date.now()).then((result) => {
+      // Give the respawn animation a moment before the tip appears.
+      this.time.delayedCall(700, () => {
+        if (!this.scene.isActive() || this.runToken !== token || this.finished) return;
+        if (this.levelDef?.id !== expectedLevelId) return;
+        bus.emit('toast', { text: `${coachName(world)}: ${result.text}` });
+      });
+    });
   }
 
   private triggerAiRefresh(lastEvent: ReactionEventKind | 'level:start'): void {

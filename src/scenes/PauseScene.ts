@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { DEPTH, GAME, SCENES } from '@/config/game';
+import { hintCoach } from '@/ai/hints';
 import { reactionThrottle } from '@/ai/reactions';
 import { input } from '@/systems/InputManager';
 import { sound } from '@/systems/SoundManager';
@@ -45,6 +46,22 @@ export class PauseScene extends Phaser.Scene {
         fontSize: '14px',
         color: reactionThrottle.isAiLive() ? '#7ef2d0' : '#ffe9a8',
       })
+      .setOrigin(0.5)
+      .setDepth(DEPTH.overlay);
+
+    this.add
+      .text(
+        GAME.WIDTH / 2,
+        188,
+        hintCoach.isAiLive()
+          ? 'Coach tips: AI live (press H in game)'
+          : 'Coach tips: built-in (press H in game)',
+        {
+          fontFamily: GAME.MONO,
+          fontSize: '13px',
+          color: hintCoach.isAiLive() ? '#7ef2d0' : '#ffe9a8',
+        },
+      )
       .setOrigin(0.5)
       .setDepth(DEPTH.overlay);
 

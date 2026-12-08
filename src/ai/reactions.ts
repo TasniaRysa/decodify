@@ -18,7 +18,7 @@ const MAX_LINE_LEN = 70;
 const MAX_LINES = 6;
 const MIN_LINES = 2;
 
-const BLOCKED_WORDS = ['kill yourself', 'suicide', 'slur', 'fuck', 'shit', 'bitch', 'asshole'];
+export const BLOCKED_WORDS = ['kill yourself', 'suicide', 'slur', 'fuck', 'shit', 'bitch', 'asshole'];
 
 /** Pure context builder from current run state. */
 export function buildReactionContext(input: {
