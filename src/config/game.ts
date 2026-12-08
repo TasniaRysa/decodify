@@ -38,6 +38,7 @@ export const SCENES = {
   LEVEL_SELECT: 'LevelSelect',
   GAME: 'Game',
   HUD: 'Hud',
+  BRIEFING: 'Briefing',
   PAUSE: 'Pause',
   ROCKET_SHOP: 'RocketShop',
   ROCKET_TRAVEL: 'RocketTravel',

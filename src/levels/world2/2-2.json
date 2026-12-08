@@ -11,6 +11,19 @@
     "S": "spring"
   },
   "hint": "Defeat Volcano-man with 8 Space Rock hits (C/K)! Dodge his magma balls and unlock the final portal!",
+  "briefing": {
+    "objective": "Defeat Volcano-man, then enter the final portal that unlocks.",
+    "steps": [
+      "The portal stays locked until Volcano-man is defeated.",
+      "Use the Gravity Gun (C or K) to hurl Space Rocks at him. It takes 8 rock hits.",
+      "Dodge his magma balls: each one that hits costs you 1 heart.",
+      "If you lose all your hearts, you restart from your checkpoint and he heals fully."
+    ],
+    "tips": [
+      "Rocks respawn after a few seconds. Grab the next one while you dodge.",
+      "Face Volcano-man before firing so the rock flies towards him."
+    ]
+  },
   "map": [
     "..........................................................................",
     "..........................................................................",
