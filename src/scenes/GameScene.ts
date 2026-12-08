@@ -1,3 +1,4 @@
+
 import Phaser from 'phaser';
 import { DEPTH, GAME, SCENES } from '@/config/game';
 import { TUNING } from '@/config/physics';
@@ -30,6 +31,7 @@ import type { Player } from '@/entities/Player';
 import type { EnemyProjectile } from '@/entities/Projectile';
 import type { SpaceRock } from '@/entities/SpaceRock';
 import type { Spring } from '@/entities/Spring';
+import { DragonFlyby } from '@/entities/DragonFlyby';
 import { DragonBoss } from '@/entities/bosses/DragonBoss';
 import { VolcanoMan } from '@/entities/bosses/VolcanoMan';
 import { getLevel, nextLevel } from '@/levels/worlds';
@@ -82,6 +84,9 @@ export class GameScene extends Phaser.Scene {
   private startPos = { x: 64, y: 300 };
   private platformPrev = new Map<MovingPlatform, { x: number; y: number }>();
 
+  // Dragon flyby: only one appearance per run in Levels 1-1 and 1-2.
+  private dragonFlybyTriggered = false;
+
   constructor() {
     super(SCENES.GAME);
   }
@@ -97,6 +102,7 @@ export class GameScene extends Phaser.Scene {
     this.levelDef = def;
     this.finished = false;
     this.dying = false;
+    this.dragonFlybyTriggered = false;
     this.platformPrev.clear();
     this.checkpointSystem.clear();
     gameState.startLevel(def.id);
@@ -177,10 +183,44 @@ export class GameScene extends Phaser.Scene {
     this.player.update(time, delta);
     this.carryRiders();
 
+    // Trigger the one-time dragon flyby at 50% progress in Levels 1-1 and 1-2.
+    this.checkDragonFlybyProgress();
+
     if (this.player.y > this.level.heightPx + 120) {
       this.triggerReaction('player:pit', this.player.x, this.player.y);
       this.respawnPlayer('pit');
     }
+  }
+
+  /**
+   * Checks the player's horizontal progress through the level.
+   * The dragon appears once when the player reaches the halfway point.
+   */
+  private checkDragonFlybyProgress(): void {
+    if (this.dragonFlybyTriggered) return;
+
+    if (this.levelDef.id !== '1-1' && this.levelDef.id !== '1-2') return;
+
+    const levelEndX = this.level.widthPx;
+    const halfwayX = this.startPos.x + (levelEndX - this.startPos.x) * 0.5;
+
+    if (this.player.x < halfwayX) return;
+
+    this.dragonFlybyTriggered = true;
+    this.triggerDragonFlyby();
+  }
+
+  /**
+   * Creates the visual flyby and displays the dragon's tantrum dialogue
+   * through the existing HUD speech bubble.
+   */
+  private triggerDragonFlyby(): void {
+    new DragonFlyby(this);
+
+    bus.emit('topdragon:speak', {
+      line: "YOU THINK YOU CAN JUST WALK AWAY?! THIS VILLAGE IS MINE!",
+      mood: 'taunt',
+    });
   }
 
   /* ------------------------------------------------------------- setup */
