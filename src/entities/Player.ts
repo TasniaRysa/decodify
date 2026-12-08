@@ -41,6 +41,9 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   private swordReadyAt = 0;
   private gravityReadyAt = 0;
   private facing = 1;
+  private weapon?: Phaser.GameObjects.Image;
+  private weaponKick = 0;
+  private weaponTween?: Phaser.Tweens.Tween;
 
   constructor(scene: Phaser.Scene, x: number, y: number, spec: PlayerSpec, levelId = '1-1') {
     super(scene, x, y, spec.texture, spec.anims.idle[0] ?? 0);
@@ -55,7 +58,38 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.body.setOffset(spec.body.offsetX, spec.body.offsetY);
     this.body.setCollideWorldBounds(false);
     this.play(PLAYER_ANIM.idle);
+
+    // Always-visible held weapon (sword in sword levels, gravity gun in gun levels).
+    if (this.abilities.gravityGun || this.abilities.sword) {
+      const isGun = this.abilities.gravityGun;
+      this.weapon = scene.add
+        .image(x, y, isGun ? TEX.gravityGun : TEX.sword)
+        .setOrigin(isGun ? 0.15 : 0.1, 0.5)
+        .setScale(1.35)
+        .setDepth(DEPTH.player + 1);
+      this.once('destroy', () => this.weapon?.destroy());
+    }
   }
+
+  /** Keep the held weapon glued to the hand. `swingAngle` is set by the swing tween. */
+  private updateWeapon(time: number): void {
+    const weapon = this.weapon;
+    if (!weapon) return;
+    const f = this.facing;
+    const isGun = this.abilities.gravityGun;
+    const bob = this.body.blocked.down && Math.abs(this.body.velocity.x) > 18 ? Math.sin(time / 60) * 1 : 0;
+    const kick = this.weaponKick;
+    weapon.setVisible(!this.dead);
+    weapon.setAlpha(this.alpha);
+    weapon.setFlipX(f < 0);
+    weapon.setPosition(this.x + f * (isGun ? 6 - kick : 7), this.y + 3 + bob);
+    // Idle sword is held up and forward so it reads clearly; the gun points ahead.
+    const base = isGun ? 0 : -50;
+    const angle = isGun ? base : base + this.swingAngle;
+    weapon.setAngle(f < 0 ? -angle : angle);
+  }
+
+  private swingAngle = 0;
 
   /** Facing direction: 1 = right, -1 = left. */
   get direction(): number {
@@ -73,7 +107,10 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   }
 
   override update(time: number, delta: number): void {
-    if (this.dead) return;
+    if (this.dead) {
+      this.weapon?.setVisible(false);
+      return;
+    }
 
     const dt = Math.min(delta, 40) / 1000;
     const onGround = this.body.blocked.down;
@@ -124,6 +161,8 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       this.performGravityGun();
     }
 
+    this.updateWeapon(time);
+
     // --- animation -------------------------------------------------------
     const vx = Math.abs(this.body.velocity.x);
     if (!onGround) {
@@ -155,9 +194,36 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
 
     const gameScene = this.scene as GameScene;
     gameScene.resolveSwordSwing(this.x, this.y, 58, 34, time);
+
+    // Swing the held sword from raised to low in an arc.
+    this.weaponTween?.stop();
+    this.swingAngle = -40;
+    this.weaponTween = this.scene.tweens.add({
+      targets: this,
+      swingAngle: 130,
+      duration: 140,
+      yoyo: true,
+      ease: 'Quad.easeOut',
+      onComplete: () => {
+        this.swingAngle = 0;
+      },
+    });
   }
 
   private performGravityGun(): void {
+    // Recoil the held gun and flash its muzzle so the shot reads clearly.
+    this.weaponKick = 5;
+    this.scene.tweens.add({ targets: this, weaponKick: 0, duration: 140 });
+    const muzzle = this.scene.add
+      .circle(this.x + this.facing * 28, this.y + 3, 5, 0xe0ffff, 0.9)
+      .setDepth(DEPTH.effects);
+    this.scene.tweens.add({
+      targets: muzzle,
+      scale: 2.2,
+      alpha: 0,
+      duration: 160,
+      onComplete: () => muzzle.destroy(),
+    });
     const gameScene = this.scene as GameScene;
     const rock = gameScene.findNearestReadyRock(this.x, this.y, GRAVITY_GUN_RANGE_PX);
 

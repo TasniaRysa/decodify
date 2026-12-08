@@ -162,7 +162,7 @@ export class IntroScene extends Phaser.Scene {
     return o;
   }
 
-  update(): void {
+  override update(): void {
     const z = this.cameras.main.zoom;
     const cx = GAME.WIDTH / 2, cy = GAME.HEIGHT / 2;
     for (const u of this.ui) {

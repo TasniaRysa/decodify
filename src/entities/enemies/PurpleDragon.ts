@@ -4,7 +4,7 @@ import type { GameScene } from '@/scenes/GameScene';
 
 /**
  * Purple Dragon: patrols and turns at walls and ledges.
- * Can be defeated by stomping OR by the sword.
+ * Can only be defeated by stomping.
  */
 export class PurpleDragon extends Enemy {
   private dir = -1;
@@ -16,6 +16,8 @@ export class PurpleDragon extends Enemy {
     this.speed = 65;
     this.stompable = true;
     this.hp = 1;
+    this.swordVulnerable = false;
+    this.rockVulnerable = false;
     this.play('purple-dragon-fly');
     scene.groups.enemies.add(this);
   }
