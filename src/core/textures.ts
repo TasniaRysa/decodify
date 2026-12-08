@@ -1,4 +1,3 @@
-
 import Phaser from 'phaser';
 import { seededRandom } from '@/utils/math';
 
@@ -140,12 +139,14 @@ function drawOneway(ctx: Ctx): void {
 function drawVillageDirt(ctx: Ctx): void {
   ctx.fillStyle = '#3d2824';
   ctx.fillRect(0, 0, 32, 32);
+  // cobblestone pattern
   ctx.fillStyle = '#523631';
   ctx.fillRect(1, 2, 14, 12);
   ctx.fillRect(17, 2, 14, 12);
   ctx.fillRect(0, 17, 8, 13);
   ctx.fillRect(10, 17, 13, 13);
   ctx.fillRect(25, 17, 7, 13);
+  // faint glowing ember crack
   ctx.fillStyle = '#e85d2a';
   ctx.fillRect(14, 14, 4, 2);
   ctx.strokeStyle = 'rgba(0,0,0,0.35)';
@@ -158,6 +159,7 @@ function drawVillageTop(ctx: Ctx): void {
   ctx.fillRect(0, 0, 32, 8);
   ctx.fillStyle = '#9c5a44';
   ctx.fillRect(0, 0, 32, 3);
+  // ash / ember flecks
   ctx.fillStyle = '#ff7b3b';
   ctx.fillRect(5, 2, 3, 2);
   ctx.fillRect(21, 3, 4, 2);
@@ -326,11 +328,13 @@ function drawDiamond(ctx: Ctx): void {
 
 function drawCheckpoint(ctx: Ctx, active: boolean): void {
   ctx.clearRect(0, 0, 32, 48);
+  // pole
   ctx.fillStyle = active ? '#ffe066' : '#8d99ae';
   ctx.fillRect(14, 6, 4, 42);
   circle(ctx, 16, 6, 4);
   ctx.fillStyle = active ? '#ffd166' : '#adb5bd';
   ctx.fill();
+  // flag
   ctx.fillStyle = active ? '#2ec4b6' : '#6c757d';
   ctx.beginPath();
   ctx.moveTo(18, 9);
@@ -375,26 +379,31 @@ function drawHumanNpc(
   const skin = '#ffd6b8';
   const ink = '#241a12';
 
+  // shoes
   ctx.fillStyle = '#3b2820';
   rounded(ctx, 10, 27, 5, 4, 2);
   ctx.fill();
   rounded(ctx, 17, 27, 5, 4, 2);
   ctx.fill();
 
+  // tunic / coat
   ctx.fillStyle = shirt;
   rounded(ctx, 9, 17, 14, 11, 3);
   ctx.fill();
 
+  // head
   ctx.fillStyle = skin;
   circle(ctx, 16, 11, 6);
   ctx.fill();
 
+  // hair or helmet
   ctx.fillStyle = hat ?? hair;
   ctx.beginPath();
   ctx.arc(16, 9.5, 6.2, Math.PI, 0);
   ctx.fill();
 
   if (hat) {
+    // space visor rim
     ctx.fillStyle = '#64dfdf';
     rounded(ctx, 11, 9, 10, 5, 2);
     ctx.fill();
@@ -423,6 +432,90 @@ function drawHumanNpc(
 }
 
 /* ---------------------------------------------------------------- enemies */
+
+function drawDragonSprite(
+  ctx: Ctx,
+  bodyColor: string,
+  bellyColor: string,
+  wingColor: string,
+  flameCrest: boolean,
+): void {
+  ctx.clearRect(0, 0, 64, 32);
+  const frame = (ox: number, wingUp: boolean, stride: number) => {
+    // tail
+    ctx.fillStyle = bodyColor;
+    ctx.beginPath();
+    ctx.moveTo(ox + 22, 22);
+    ctx.lineTo(ox + 30, 17);
+    ctx.lineTo(ox + 24, 26);
+    ctx.closePath();
+    ctx.fill();
+
+    // wing
+    ctx.fillStyle = wingColor;
+    ctx.beginPath();
+    ctx.moveTo(ox + 15, 16);
+    ctx.lineTo(ox + 26, wingUp ? 5 : 13);
+    ctx.lineTo(ox + 23, 21);
+    ctx.closePath();
+    ctx.fill();
+
+    // flame crest for Red Dragon
+    if (flameCrest) {
+      ctx.fillStyle = '#ff9f1c';
+      ctx.beginPath();
+      ctx.moveTo(ox + 10, 8);
+      ctx.lineTo(ox + 14, 1);
+      ctx.lineTo(ox + 17, 7);
+      ctx.lineTo(ox + 21, 2);
+      ctx.lineTo(ox + 23, 12);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#ffe066';
+      ctx.fillRect(ox + 13, 4, 2, 4);
+      ctx.fillRect(ox + 19, 5, 2, 4);
+    }
+
+    // body + head (faces left by default so flipX=true faces right)
+    ctx.fillStyle = bodyColor;
+    rounded(ctx, ox + 9, 14, 15, 13, 5);
+    ctx.fill();
+    rounded(ctx, ox + 4, 8, 13, 11, 4);
+    ctx.fill();
+
+    // belly
+    ctx.fillStyle = bellyColor;
+    rounded(ctx, ox + 10, 18, 9, 7, 3);
+    ctx.fill();
+
+    // horn
+    ctx.fillStyle = '#f8f9fa';
+    ctx.beginPath();
+    ctx.moveTo(ox + 13, 8);
+    ctx.lineTo(ox + 17, 3);
+    ctx.lineTo(ox + 16, 9);
+    ctx.closePath();
+    ctx.fill();
+
+    // fierce eye
+    ctx.fillStyle = '#ffffff';
+    circle(ctx, ox + 8.5, 12, 2.3);
+    ctx.fill();
+    ctx.fillStyle = '#1b1b1e';
+    circle(ctx, ox + 7.8, 12, 1.1);
+    ctx.fill();
+
+    // feet
+    ctx.fillStyle = bodyColor;
+    rounded(ctx, ox + 9 + stride, 26, 5, 4, 2);
+    ctx.fill();
+    rounded(ctx, ox + 17 - stride, 26, 5, 4, 2);
+    ctx.fill();
+  };
+
+  frame(0, true, 1);
+  frame(32, false, -1);
+}
 
 /** One 32x32 frame of the green serpent. Its head faces left. */
 function pxCircle(ctx: Ctx, cx: number, cy: number, r: number, color: string): void {
@@ -504,7 +597,7 @@ function paintDragonFrame(g: Ctx, frame: number): void {
 }
 
 /** Two 32x32 frames, arranged horizontally. */
-function drawDragonSprite(ctx: Ctx): void {
+function drawGreenSerpentSprite(ctx: Ctx): void {
   ctx.clearRect(0, 0, 64, 32);
   ctx.imageSmoothingEnabled = false;
 
@@ -516,9 +609,11 @@ function drawDragonSprite(ctx: Ctx): void {
   }
 }
 
+
 function drawVoidDrone(ctx: Ctx): void {
   ctx.clearRect(0, 0, 64, 32);
   const frame = (ox: number, bob: number) => {
+    // thruster glow
     ctx.fillStyle = '#64dfdf';
     ctx.beginPath();
     ctx.moveTo(ox + 11, 24 + bob);
@@ -527,6 +622,7 @@ function drawVoidDrone(ctx: Ctx): void {
     ctx.closePath();
     ctx.fill();
 
+    // wings/fins
     ctx.fillStyle = '#5a189a';
     ctx.beginPath();
     ctx.moveTo(ox + 3, 14 + bob);
@@ -541,6 +637,7 @@ function drawVoidDrone(ctx: Ctx): void {
     ctx.closePath();
     ctx.fill();
 
+    // hull
     ctx.fillStyle = '#240046';
     rounded(ctx, ox + 8, 7 + bob, 16, 17, 7);
     ctx.fill();
@@ -549,6 +646,7 @@ function drawVoidDrone(ctx: Ctx): void {
     rounded(ctx, ox + 8, 7 + bob, 16, 17, 7);
     ctx.stroke();
 
+    // glowing eye
     ctx.fillStyle = '#ff006e';
     circle(ctx, ox + 16, 15 + bob, 4);
     ctx.fill();
@@ -556,28 +654,32 @@ function drawVoidDrone(ctx: Ctx): void {
     circle(ctx, ox + 16, 15 + bob, 1.8);
     ctx.fill();
   };
-
   frame(0, 0);
   frame(32, -2);
 }
 
-/** The large boss uses the same green serpent art, scaled to 64x64 frames. */
 function drawDragonBoss(ctx: Ctx): void {
   ctx.clearRect(0, 0, 128, 64);
   ctx.imageSmoothingEnabled = false;
 
   for (let frame = 0; frame < 2; frame++) {
-    ctx.save();
-    ctx.translate(frame * 64, 0);
-    ctx.scale(2, 2);
-    paintDragonFrame(ctx, frame);
-    ctx.restore();
+    const temp = document.createElement('canvas');
+    temp.width = 32;
+    temp.height = 32;
+
+    const g = temp.getContext('2d');
+    if (!g) continue;
+
+    g.imageSmoothingEnabled = false;
+    paintDragonFrame(g, frame);
+    ctx.drawImage(temp, frame * 64, 0, 64, 64);
   }
 }
 
 function drawVolcanoMan(ctx: Ctx): void {
   ctx.clearRect(0, 0, 128, 64);
   const frame = (ox: number, glow: boolean) => {
+    // volcano crown / erupting top
     ctx.fillStyle = glow ? '#ffbe0b' : '#fb5607';
     ctx.beginPath();
     ctx.moveTo(ox + 20, 16);
@@ -588,10 +690,12 @@ function drawVolcanoMan(ctx: Ctx): void {
     ctx.closePath();
     ctx.fill();
 
+    // rocky torso
     ctx.fillStyle = '#4a3531';
     rounded(ctx, ox + 14, 15, 36, 38, 9);
     ctx.fill();
 
+    // magma cracks
     ctx.strokeStyle = glow ? '#ff9f1c' : '#ff5400';
     ctx.lineWidth = 2.5;
     ctx.beginPath();
@@ -600,25 +704,27 @@ function drawVolcanoMan(ctx: Ctx): void {
     ctx.lineTo(ox + 42, 36);
     ctx.stroke();
 
+    // fiery eyes
     ctx.fillStyle = '#ffbe0b';
     rounded(ctx, ox + 20, 23, 8, 5, 2);
     ctx.fill();
     rounded(ctx, ox + 36, 23, 8, 5, 2);
     ctx.fill();
 
+    // fists
     ctx.fillStyle = '#5c403a';
     rounded(ctx, ox + 4, 28, 11, 14, 4);
     ctx.fill();
     rounded(ctx, ox + 49, 28, 11, 14, 4);
     ctx.fill();
 
+    // legs
     ctx.fillStyle = '#362623';
     rounded(ctx, ox + 18, 52, 10, 9, 3);
     ctx.fill();
     rounded(ctx, ox + 36, 52, 10, 9, 3);
     ctx.fill();
   };
-
   frame(0, true);
   frame(64, false);
 }
@@ -673,19 +779,44 @@ function drawSpaceRock(ctx: Ctx): void {
   ctx.fill();
 }
 
-/** The top-dragon icon now uses the green serpent design. */
 function drawTopDragon(ctx: Ctx): void {
   ctx.clearRect(0, 0, 36, 36);
-  ctx.imageSmoothingEnabled = false;
-
-  ctx.save();
-  ctx.scale(1.125, 1.125);
-  paintDragonFrame(ctx, 0);
-  ctx.restore();
+  ctx.fillStyle = '#b91c1c';
+  rounded(ctx, 4, 7, 28, 24, 9);
+  ctx.fill();
+  // horns
+  ctx.fillStyle = '#fde68a';
+  ctx.beginPath();
+  ctx.moveTo(9, 9);
+  ctx.lineTo(6, 2);
+  ctx.lineTo(13, 7);
+  ctx.closePath();
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(27, 9);
+  ctx.lineTo(30, 2);
+  ctx.lineTo(23, 7);
+  ctx.closePath();
+  ctx.fill();
+  // eyes
+  ctx.fillStyle = '#fef08a';
+  circle(ctx, 13, 17, 3);
+  ctx.fill();
+  circle(ctx, 23, 17, 3);
+  ctx.fill();
+  ctx.fillStyle = '#111827';
+  circle(ctx, 13, 17, 1.3);
+  ctx.fill();
+  circle(ctx, 23, 17, 1.3);
+  ctx.fill();
+  // grin
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(12, 24, 12, 3);
 }
 
 function drawSwordSlash(ctx: Ctx): void {
   ctx.clearRect(0, 0, 72, 28);
+  // double-sided crescent slash (hits left and right at once!)
   ctx.strokeStyle = '#fff3b0';
   ctx.lineWidth = 4;
   ctx.beginPath();
@@ -708,6 +839,7 @@ function drawSwordSlash(ctx: Ctx): void {
 /** Held sword, drawn pointing right. Hilt on the left, grip at x≈6. */
 function drawSword(ctx: Ctx): void {
   ctx.clearRect(0, 0, 40, 16);
+  // blade
   ctx.fillStyle = '#e8f1ff';
   ctx.beginPath();
   ctx.moveTo(12, 5);
@@ -722,9 +854,11 @@ function drawSword(ctx: Ctx): void {
   ctx.strokeStyle = '#2b1c17';
   ctx.lineWidth = 1;
   ctx.strokeRect(12.5, 5.5, 21, 5);
+  // golden guard
   ctx.fillStyle = '#ffd166';
   ctx.fillRect(9, 2, 4, 12);
   ctx.strokeRect(9.5, 2.5, 3, 11);
+  // grip + pommel
   ctx.fillStyle = '#8b4513';
   ctx.fillRect(3, 6.5, 6, 3);
   ctx.fillStyle = '#ffd166';
@@ -737,20 +871,24 @@ function drawGravityGun(ctx: Ctx): void {
   ctx.clearRect(0, 0, 32, 18);
   ctx.strokeStyle = '#102a43';
   ctx.lineWidth = 1.5;
+  // grip
   ctx.fillStyle = '#3b4a6b';
   rounded(ctx, 3, 9, 7, 8, 2);
   ctx.fill();
   ctx.stroke();
+  // body
   ctx.fillStyle = '#5c6f9a';
   rounded(ctx, 2, 3, 20, 9, 3);
   ctx.fill();
   ctx.stroke();
+  // energy core
   ctx.fillStyle = '#64dfdf';
   circle(ctx, 10, 7.5, 3);
   ctx.fill();
   ctx.fillStyle = '#e0ffff';
   circle(ctx, 9, 6.5, 1.1);
   ctx.fill();
+  // barrel + glowing muzzle ring
   ctx.fillStyle = '#7a8cb8';
   rounded(ctx, 21, 5, 8, 5, 1.5);
   ctx.fill();
@@ -764,6 +902,7 @@ function drawGravityGun(ctx: Ctx): void {
 
 function drawRocket(ctx: Ctx): void {
   ctx.clearRect(0, 0, 48, 64);
+  // fins
   ctx.fillStyle = '#ef476f';
   ctx.beginPath();
   ctx.moveTo(14, 38);
@@ -778,9 +917,11 @@ function drawRocket(ctx: Ctx): void {
   ctx.closePath();
   ctx.fill();
 
+  // body
   ctx.fillStyle = '#f8f9fa';
   rounded(ctx, 13, 10, 22, 42, 10);
   ctx.fill();
+  // nose cone
   ctx.fillStyle = '#ef476f';
   ctx.beginPath();
   ctx.moveTo(24, 2);
@@ -788,6 +929,7 @@ function drawRocket(ctx: Ctx): void {
   ctx.lineTo(13, 16);
   ctx.closePath();
   ctx.fill();
+  // window
   ctx.fillStyle = '#0ea5e9';
   circle(ctx, 24, 26, 6);
   ctx.fill();
@@ -795,6 +937,7 @@ function drawRocket(ctx: Ctx): void {
   ctx.lineWidth = 2;
   circle(ctx, 24, 26, 6);
   ctx.stroke();
+  // flame
   ctx.fillStyle = '#ff9f1c';
   ctx.beginPath();
   ctx.moveTo(18, 52);
@@ -854,15 +997,17 @@ function drawHero(ctx: Ctx): void {
       offB = 3;
     }
 
+    // Back ponytail swaying behind her head
     ctx.fillStyle = hair;
     ctx.beginPath();
     ctx.ellipse(ox + 8.5, 10 + bob, 3.2, 5.2, 0.35, 0, Math.PI * 2);
     ctx.fill();
-
+    // Hair ribbon bow
     ctx.fillStyle = bow;
     circle(ctx, ox + 10.5, 6.8 + bob, 2);
     ctx.fill();
 
+    // Legs (skin) + cute shoes
     ctx.fillStyle = skin;
     ctx.fillRect(ox + 16 + offA + 0.5, 24 + bob, 2.5, footA - (23 + bob));
     ctx.fillRect(ox + 16 + offB + 0.5, 24 + bob, 2.5, footB - (23 + bob));
@@ -873,6 +1018,7 @@ function drawHero(ctx: Ctx): void {
     rounded(ctx, ox + 15.5 + offB, footB, 4.5, 3.5, 1.5);
     ctx.fill();
 
+    // Cute flared pink dress
     ctx.fillStyle = dress;
     ctx.beginPath();
     ctx.moveTo(ox + 12, 16 + bob);
@@ -882,6 +1028,7 @@ function drawHero(ctx: Ctx): void {
     ctx.closePath();
     ctx.fill();
 
+    // Dress shadow hem & white collar trim
     ctx.fillStyle = dressDark;
     ctx.fillRect(ox + 9, 23 + bob, 14, 2);
     ctx.fillStyle = dressLight;
@@ -889,10 +1036,12 @@ function drawHero(ctx: Ctx): void {
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(ox + 13.5, 15.5 + bob, 5, 1.5);
 
+    // Human head
     ctx.fillStyle = skin;
     circle(ctx, ox + 16, 10.5 + bob, 5.8);
     ctx.fill();
 
+    // Hair top + bangs
     ctx.fillStyle = hair;
     ctx.beginPath();
     ctx.arc(ox + 16, 9 + bob, 6, Math.PI * 0.95, Math.PI * 2.05);
@@ -900,12 +1049,14 @@ function drawHero(ctx: Ctx): void {
     ctx.fillStyle = hairHighlight;
     ctx.fillRect(ox + 13, 4.5 + bob, 5, 1.5);
 
+    // Rosy cheeks
     ctx.fillStyle = '#ff9ebb';
     circle(ctx, ox + 12.2, 12.2 + bob, 1.2);
     ctx.fill();
     circle(ctx, ox + 20, 12.2 + bob, 1.2);
     ctx.fill();
 
+    // Expressive cartoon eyes
     if (hurt) {
       ctx.strokeStyle = ink;
       ctx.lineWidth = 1.3;
@@ -930,8 +1081,10 @@ function drawHero(ctx: Ctx): void {
       ctx.fill();
     }
 
+    // Arms with puffed pink sleeves
     ctx.fillStyle = dressLight;
     if (index === 5) {
+      // Jump: arms up
       circle(ctx, ox + 10.5, 15.5 + bob, 2);
       ctx.fill();
       circle(ctx, ox + 21.5, 15.5 + bob, 2);
@@ -954,6 +1107,7 @@ function drawHero(ctx: Ctx): void {
       ctx.fill();
     }
 
+    // Subtle outline on head & dress
     ctx.strokeStyle = 'rgba(43, 28, 23, 0.45)';
     ctx.lineWidth = 0.8;
     circle(ctx, ox + 16, 10.5 + bob, 5.8);
@@ -1014,13 +1168,19 @@ export function createGameTextures(scene: Phaser.Scene): void {
   makeCanvas(scene, TEX.hero, HERO_FRAME_SIZE * HERO_FRAME_COUNT, HERO_FRAME_SIZE, drawHero);
   addStripFrames(scene, TEX.hero, HERO_FRAME_COUNT, HERO_FRAME_SIZE);
 
-  makeCanvas(scene, TEX.walker, 64, 32, drawDragonSprite);
+  makeCanvas(scene, TEX.walker, 64, 32, (ctx) =>
+    drawGreenSerpentSprite(ctx),
+  );
   addStripFrames(scene, TEX.walker, 2, 32);
 
-  makeCanvas(scene, TEX.purpleDragon, 64, 32, drawDragonSprite);
+  makeCanvas(scene, TEX.purpleDragon, 64, 32, (ctx) =>
+    drawDragonSprite(ctx, '#8f5cf7', '#d8b4fe', '#6d28d9', false),
+  );
   addStripFrames(scene, TEX.purpleDragon, 2, 32);
 
-  makeCanvas(scene, TEX.redDragon, 64, 32, drawDragonSprite);
+  makeCanvas(scene, TEX.redDragon, 64, 32, (ctx) =>
+    drawGreenSerpentSprite(ctx),
+  );
   addStripFrames(scene, TEX.redDragon, 2, 32);
 
   makeCanvas(scene, TEX.voidDrone, 64, 32, drawVoidDrone);
