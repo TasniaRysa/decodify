@@ -11,6 +11,19 @@
     "S": "spring"
   },
   "hint": "Press C or K near glowing Space Rocks to hurl them with your Gravity Gun! Void Drones take 2 hits.",
+  "briefing": {
+    "objective": "Cross the drifting void and reach the exit portal.",
+    "steps": [
+      "Your Sword is gone. You now have a Gravity Gun: press C or K to hurl the nearest glowing Space Rock.",
+      "The rock flies in the direction you are facing, so turn towards the enemy first, then fire.",
+      "Void Drones cannot be stomped. Each one takes 2 rock hits to destroy.",
+      "A used rock reappears at its glowing spot after about 3 seconds, so you will never run out."
+    ],
+    "tips": [
+      "Stay close to a rock: the Gravity Gun only reaches rocks that are near you.",
+      "Collect coins, and find the hidden diamond."
+    ]
+  },
   "map": [
     "......................................................................",
     "......................................................................",

@@ -72,6 +72,7 @@ Objects are placed in tile units and may sit on empty tiles.
 | `map`         | string[]                       | yes      | Rows of equal length. Max 400×400.                         |
 | `objects`     | object[]                       | no       | Everything that is not a tile.                             |
 | `hint`        | string                         | no       | Toast shown for a few seconds on entry.                    |
+| `briefing`    | object                         | no       | "How to clear this level" pop-up shown before play (see below). |
 
 Validation rules are enforced by `npm run validate`; see
 [Validator](#validator) below.
@@ -254,3 +255,22 @@ you also add them to a world's `levels` array.
 CLI runs; it catches ragged rows, unknown legend characters, spawns inside
 walls, and a missing goal. The AI walkthrough in [AI.md](AI.md) uses this as the
 type guard for a generated level.
+
+## Level briefing pop-up
+
+Every level opens with a pop-up that explains the goal, the rules and the
+controls; the game stays paused until the player presses **Start level**
+(Enter / Space). Write the text in the level JSON:
+
+```json
+"briefing": {
+  "objective": "Reach the exit portal.",
+  "steps": ["Run with A/D and jump with Space.", "Stomp Purple Dragons."],
+  "tips": ["Optional extra advice."]
+}
+```
+
+Leave `briefing` out and a basic one is generated from the level's objects
+(`src/content/briefings.ts`). The controls strip is automatic: the Sword or
+Gravity Gun only appears in levels where the player has it. Restarting with
+`R` or from the pause menu skips the pop-up.

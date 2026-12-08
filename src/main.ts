@@ -5,6 +5,7 @@ import '@/content';
 import { GAME } from '@/config/game';
 import { TUNING } from '@/config/physics';
 import { BootScene, PreloadScene, TitleScene } from '@/scenes/BootScene';
+import { BriefingScene } from '@/scenes/BriefingScene';
 import { EndingScene } from '@/scenes/EndingScene';
 import { GameScene } from '@/scenes/GameScene';
 import { HudScene } from '@/scenes/HudScene';
@@ -42,6 +43,7 @@ const config: Phaser.Types.Core.GameConfig = {
     LevelSelectScene,
     GameScene,
     HudScene,
+    BriefingScene,
     PauseScene,
     RocketShopScene,
     RocketTravelScene,

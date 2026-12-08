@@ -11,6 +11,19 @@
     "S": "spring"
   },
   "hint": "Defeat the Dragon Boss with 4 Sword hits (X/J)! Every 3rd fire hit costs 1 heart.",
+  "briefing": {
+    "objective": "Defeat the Dragon Boss. Only then does the exit portal unlock.",
+    "steps": [
+      "The exit is locked (it shows BOSS LOCKED) until the boss is defeated.",
+      "Hit the Dragon Boss with your Sword (X or J). It takes 4 hits to defeat.",
+      "Dodge its fire: every 3rd fire hit costs you 1 heart. Touching the boss also hurts.",
+      "If you lose all your hearts, you restart from your checkpoint and the boss heals fully."
+    ],
+    "tips": [
+      "Watch the boss bar at the top of the screen to see how much health it has left.",
+      "Keep moving, strike when the boss is close, then back away from its fire."
+    ]
+  },
   "map": [
     "......................................................................",
     "......................................................................",

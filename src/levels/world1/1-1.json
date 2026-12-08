@@ -11,6 +11,19 @@
     "S": "spring"
   },
   "hint": "Move with A/D or Arrows, jump with Space. Land on Purple Dragons to stomp them!",
+  "briefing": {
+    "objective": "Cross the burning village and step into the glowing exit portal at the far right.",
+    "steps": [
+      "Run with A / D (or the arrow keys) and jump with Space. Hold jump longer to jump higher.",
+      "Spikes and pits send you straight back to your last checkpoint, so jump over them.",
+      "Purple Dragons are weak on top: land on their heads to stomp them. Touching them from the side costs a heart.",
+      "Walk through the checkpoint to save your progress, and use pink springs to bounce up to high platforms."
+    ],
+    "tips": [
+      "You have 3 hearts. Lose them all and you restart from the checkpoint with full hearts.",
+      "Collect coins, and find the hidden diamond for a better result."
+    ]
+  },
   "map": [
     "........................................................................",
     "........................................................................",

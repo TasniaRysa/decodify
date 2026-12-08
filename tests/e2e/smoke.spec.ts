@@ -50,9 +50,15 @@ async function bootToLevel(page: Page): Promise<void> {
   await page.keyboard.press('Enter');
   await page.waitForTimeout(700);
 
+  // The "how to clear this level" pop-up opens first and pauses the level.
+  expect(await activeScenes(page)).toContain('Briefing');
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(400);
+
   const scenes = await activeScenes(page);
   expect(scenes).toContain('Game');
   expect(scenes).toContain('Hud');
+  expect(scenes).not.toContain('Briefing');
 }
 
 test('boots, starts 1-1, and survives movement input', async ({ page }) => {
@@ -113,6 +119,12 @@ test('completing 1-1 unlocks 1-2 and Enter starts the next level', async ({ page
     { timeout: 8000 },
   );
 
+  // Every level opens with its own instruction pop-up.
+  await page.waitForFunction(
+    () => (window as { __DECODIFY__?: any }).__DECODIFY__.scene.isActive('Briefing'),
+    null,
+    { timeout: 4000 },
+  );
   expect(await activeScenes(page)).toContain('Hud');
   expect(errors, errors.join('\n')).toEqual([]);
 });

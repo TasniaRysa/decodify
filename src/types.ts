@@ -47,6 +47,21 @@ export interface LevelDef {
   objects?: SpawnSpec[];
   /** Short line shown when the level starts. */
   hint?: string;
+  /**
+   * "How to clear this level" pop-up shown before the level starts.
+   * Optional: levels without one get a briefing generated from their objects.
+   */
+  briefing?: LevelBriefing;
+}
+
+/** Text for the pre-level instruction pop-up (see BriefingScene). */
+export interface LevelBriefing {
+  /** One sentence: what the player has to do to win. */
+  objective: string;
+  /** Ordered steps / rules, shown as a numbered list. Keep each to ~1-2 lines. */
+  steps: string[];
+  /** Optional extra advice, shown as a short bullet list. */
+  tips?: string[];
 }
 
 export type ThemeName = 'meadow' | 'cave' | 'dusk' | 'village' | 'space';

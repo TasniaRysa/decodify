@@ -15,6 +15,14 @@
     "S": "spring"
   },
   "hint": "Replace this hint with something helpful.",
+  "briefing": {
+    "objective": "One sentence: what the player must do to clear this level.",
+    "steps": [
+      "Step 1: the first rule or action the player needs to know.",
+      "Step 2: the next rule (enemies, hazards, new abilities...)."
+    ],
+    "tips": ["Optional: a short piece of advice."]
+  },
   "map": [
     "........................................",
     "........................................",
