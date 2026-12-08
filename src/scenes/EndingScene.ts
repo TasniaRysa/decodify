@@ -3,7 +3,7 @@ import { DEPTH, GAME, SCENES } from '@/config/game';
 import { resolveTheme } from '@/config/theme';
 import { createBackground } from '@/core/background';
 import { TEX } from '@/core/textures';
-import { TOTAL_DIAMONDS } from '@/systems/EconomySystem';
+import { TOTAL_DIAMONDS, endingForDiamonds, missingDiamondLevels } from '@/systems/EconomySystem';
 import { save } from '@/systems/SaveManager';
 import { sound } from '@/systems/SoundManager';
 import type { RunResult } from '@/types';
@@ -28,31 +28,44 @@ export class EndingScene extends Phaser.Scene {
     this.done = false;
 
     const diamonds = data.diamonds ?? save.diamondCount();
+    // All 5 diamonds are mandatory to restore the village.
+    const restored = endingForDiamonds(diamonds) === 'restored';
 
-    const theme = resolveTheme('meadow');
+    const theme = resolveTheme(restored ? 'meadow' : 'village');
     createBackground(this, theme, GAME.WIDTH);
 
-    // Restored green ground
+    // Ground: green when restored, scorched when the quest is incomplete
     this.add
-      .rectangle(0, 392, GAME.WIDTH, 148, 0x7a5230)
+      .rectangle(0, 392, GAME.WIDTH, 148, restored ? 0x7a5230 : 0x3a2418)
       .setOrigin(0)
       .setDepth(DEPTH.tiles);
     this.add
-      .rectangle(0, 392, GAME.WIDTH, 14, 0x4fae56)
+      .rectangle(0, 392, GAME.WIDTH, 14, restored ? 0x4fae56 : 0x2b1a12)
       .setOrigin(0)
       .setDepth(DEPTH.tiles + 1);
 
-    // Restored cottage
+    // Cottage: bright and restored, or still burnt out
     const g = this.add.graphics().setDepth(DEPTH.platforms);
-    g.fillStyle(0xf4e4c1, 1);
-    g.fillRect(140, 316, 118, 76);
-    g.fillStyle(0xc14953, 1);
-    g.fillTriangle(128, 316, 199, 266, 270, 316);
-    g.fillStyle(0x7a5230, 1);
-    g.fillRect(184, 348, 28, 44);
-    g.fillStyle(0x7dd3fc, 1);
-    g.fillRect(154, 338, 20, 20);
-    g.fillRect(224, 338, 20, 20);
+    if (restored) {
+      g.fillStyle(0xf4e4c1, 1);
+      g.fillRect(140, 316, 118, 76);
+      g.fillStyle(0xc14953, 1);
+      g.fillTriangle(128, 316, 199, 266, 270, 316);
+      g.fillStyle(0x7a5230, 1);
+      g.fillRect(184, 348, 28, 44);
+      g.fillStyle(0x7dd3fc, 1);
+      g.fillRect(154, 338, 20, 20);
+      g.fillRect(224, 338, 20, 20);
+    } else {
+      g.fillStyle(0x2a1d1a, 1);
+      g.fillRect(140, 330, 118, 62);
+      g.fillStyle(0x1a110f, 1);
+      g.fillTriangle(128, 330, 160, 300, 196, 330);
+      g.fillRect(212, 346, 30, 46);
+      g.fillStyle(0xff6b35, 0.85);
+      g.fillTriangle(150, 330, 164, 292, 178, 330);
+      g.fillTriangle(214, 346, 228, 312, 242, 346);
+    }
 
     // Rocket landing
     const rocket = this.add
@@ -87,16 +100,21 @@ export class EndingScene extends Phaser.Scene {
         if (!this.scene.isActive()) return;
         girl.play('player-idle');
         this.showDiamondTransfer(oldMan.x, oldMan.y - 36, diamonds);
+        if (!restored) this.showIncompleteBanner(diamonds);
       },
     });
 
-    // Cheering villagers
+    // Cheering villagers (restored) or slumped, silent ones (incomplete)
     [320, 365, 570].forEach((vx, idx) => {
       const v = this.add
         .sprite(vx, 368, TEX.npcVillager)
         .setScale(1.5)
         .setFlipX(vx > 460)
         .setDepth(DEPTH.npcs);
+      if (!restored) {
+        v.setTint(0x8a8a99);
+        return;
+      }
       this.tweens.add({
         targets: v,
         y: 356,
@@ -118,30 +136,23 @@ export class EndingScene extends Phaser.Scene {
       .setDepth(DEPTH.overlay);
 
     this.add
-      .text(GAME.WIDTH / 2, 28, 'THE VILLAGE RESTORED', {
+      .text(GAME.WIDTH / 2, 28, restored ? 'THE VILLAGE RESTORED' : 'QUEST INCOMPLETE', {
         fontFamily: GAME.FONT,
         fontSize: '26px',
         fontStyle: 'bold',
-        color: '#b7f0c8',
+        color: restored ? '#b7f0c8' : '#ff8a7a',
       })
       .setOrigin(0.5)
       .setDepth(DEPTH.overlay + 1);
 
     this.add
-      .text(
-        GAME.WIDTH / 2,
-        GAME.HEIGHT - 46,
-        diamonds >= TOTAL_DIAMONDS
-          ? 'With all 5 diamonds returned to the Elder, every home and spirit shines bright again!'
-          : `With ${diamonds} of ${TOTAL_DIAMONDS} diamonds given to the Elder, hope blossoms anew across the village.`,
-        {
-          fontFamily: GAME.FONT,
-          fontSize: '18px',
-          color: '#eaf3ff',
-          align: 'center',
-          wordWrap: { width: 820 },
-        },
-      )
+      .text(GAME.WIDTH / 2, GAME.HEIGHT - 46, this.captionFor(diamonds, restored), {
+        fontFamily: GAME.FONT,
+        fontSize: restored ? '18px' : '16px',
+        color: '#eaf3ff',
+        align: 'center',
+        wordWrap: { width: 860 },
+      })
       .setOrigin(0.5)
       .setDepth(DEPTH.overlay + 1);
 
@@ -156,7 +167,8 @@ export class EndingScene extends Phaser.Scene {
       .setInteractive({ useHandCursor: true })
       .on('pointerdown', () => this.finish());
 
-    sound.playHappyEndingMelody();
+    if (restored) sound.playHappyEndingMelody();
+    else sound.playSadIntroMelody();
 
     const onEnter = () => this.finish();
     this.input.keyboard?.on('keydown-ENTER', onEnter);
@@ -169,6 +181,40 @@ export class EndingScene extends Phaser.Scene {
       timer.remove();
       sound.stopMusic();
     });
+  }
+
+  /** Gaming-style caption for the bottom banner. */
+  private captionFor(diamonds: number, restored: boolean): string {
+    if (restored) {
+      return 'With all 5 diamonds returned to the Elder, every home and spirit shines bright again!';
+    }
+    const missing = TOTAL_DIAMONDS - diamonds;
+    return (
+      `GG, you cleared all 5 levels, but you only looted ${diamonds}/${TOTAL_DIAMONDS} diamonds. ` +
+      `${missing} still missing, so the Elder can't use the restore spell. ` +
+      'No full set, no save, no undo. The village stays burned. Replay the levels and grab every diamond!'
+    );
+  }
+
+  private showIncompleteBanner(diamonds: number): void {
+    const missing = missingDiamondLevels(save.collectedDiamondLevels());
+    const label = this.add
+      .text(
+        GAME.WIDTH / 2,
+        92,
+        `ALL LEVELS CLEARED  ·  DIAMONDS ${diamonds}/${TOTAL_DIAMONDS}  ·  MISSING: ${missing.join(', ') || 'none'}`,
+        {
+          fontFamily: GAME.MONO,
+          fontSize: '14px',
+          color: '#ffd166',
+          backgroundColor: '#2a1215',
+          padding: { x: 12, y: 6 },
+        },
+      )
+      .setOrigin(0.5)
+      .setAlpha(0)
+      .setDepth(DEPTH.overlay + 1);
+    this.tweens.add({ targets: label, alpha: 1, duration: 400 });
   }
 
   private showDiamondTransfer(x: number, y: number, count: number): void {

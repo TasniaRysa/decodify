@@ -12,6 +12,8 @@ import {
   abilitiesForLevel,
   buyRocket,
   canAffordRocket,
+  endingForDiamonds,
+  missingDiamondLevels,
 } from '@/systems/EconomySystem';
 import { CheckpointSystem } from '@/systems/CheckpointSystem';
 import { SaveManager, type StorageLike } from '@/systems/SaveManager';
@@ -247,5 +249,19 @@ describe('AI sanitiser, fallback lines, and throttle', () => {
     );
     expect(afterOffline).toBeNull();
     expect(fetcherAgain).not.toHaveBeenCalled();
+  });
+});
+
+describe('Diamond-gated ending', () => {
+  it('only restores the village with all 5 diamonds', () => {
+    expect(endingForDiamonds(5)).toBe('restored');
+    expect(endingForDiamonds(4)).toBe('incomplete');
+    expect(endingForDiamonds(0)).toBe('incomplete');
+  });
+
+  it('lists the levels whose diamond is still missing, in play order', () => {
+    expect(missingDiamondLevels([])).toEqual(['1-1', '1-2', '1-3', '2-1', '2-2']);
+    expect(missingDiamondLevels(['1-2', '2-2'])).toEqual(['1-1', '1-3', '2-1']);
+    expect(missingDiamondLevels(['1-1', '1-2', '1-3', '2-1', '2-2'])).toEqual([]);
   });
 });
