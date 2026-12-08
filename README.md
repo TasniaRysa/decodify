@@ -1,3 +1,4 @@
+Decodify
 # Decodify: Ashes of the Village & Journey Beyond the Stars
 
 **Decodify** is a 2D Phaser 3 + TypeScript platformer built for the **Decode December: Online Preliminary Hackathon**.
