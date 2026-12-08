@@ -19,7 +19,7 @@
     "steps": [
       "You now carry a Sword. Press X or J to swing it. It hits in front of and behind you.",
       "Red Dragons have a flame crest: never stomp them. Touching them hurts, so defeat them with your Sword.",
-      "Purple Dragons can still be stomped (jump on top) or cut down with the Sword.",
+      "Purple Dragons are immune to the Sword: jump on top of them to defeat them.",
       "Pass the checkpoints on the way. If you fall or run out of hearts, you restart from the last one."
     ],
     "tips": [
@@ -41,7 +41,7 @@
     "................................................................................",
     "...........====..............====.................====..........................",
     "................................................................................",
-    "......................====........S........====.................................",
+    "........==............====........S........====.................................",
     ".......................^^.........S.........^^...................S..............",
     "####################...##################...##################...###############",
     "####################...##################...##################...###############"
