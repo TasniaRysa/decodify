@@ -26,6 +26,8 @@ export const TEX = {
   npcOldMan: 'npc-old-man',
   topDragon: 'top-dragon',
   swordSlash: 'sword-slash',
+  sword: 'sword',
+  gravityGun: 'gravity-gun',
   rocket: 'rocket',
   coin: 'coin',
   goal: 'goal',
@@ -563,106 +565,65 @@ function drawVoidDrone(ctx: Ctx): void {
   frame(32, -2);
 }
 
-
- function pxCircle(ctx: Ctx, cx: number, cy: number, r: number, color: string): void {
-  ctx.fillStyle = color;
-  for (let y = Math.floor(cy - r); y <= Math.ceil(cy + r); y++) {
-    for (let x = Math.floor(cx - r); x <= Math.ceil(cx + r); x++) {
-      if ((x + 0.5 - cx) ** 2 + (y + 0.5 - cy) ** 2 <= r * r) ctx.fillRect(x, y, 1, 1);
-    }
-  }
-}
-
-function pxRect(ctx: Ctx, x: number, y: number, w: number, h: number, color: string): void {
-  ctx.fillStyle = color;
-  ctx.fillRect(x, y, w, h);
-}
-
-/** One 32x32 pixel-art frame of the serpent dragon (head faces left). */
-function paintDragonFrame(g: Ctx, frame: number): void {
-  const OUTLINE = '#17120f';
-  const GREEN = '#3fa34d';
-  const LIGHT = '#79d150';
-  const DARK = '#2b7a3a';
-  const GOLD = '#f2c94c';
-  const phase = frame === 0 ? 0 : 0.9;
-
-  // Body path: tail (right) -> neck (left), wavy and rising toward the head
-  const pts: { x: number; y: number; r: number }[] = [];
-  const N = 36;
-  for (let i = 0; i <= N; i++) {
-    const t = i / N;
-    pts.push({
-      x: 30 - 19 * t,
-      y: 22 + 3.5 * Math.sin(t * Math.PI * 2.2 + phase) - 9 * t ** 3,
-      r: 1.6 + 2.4 * t,
-    });
-  }
-
-  // 1) outline, 2) fill, 3) back highlight
-  for (const p of pts) pxCircle(g, p.x, p.y, p.r + 1, OUTLINE);
-  for (const p of pts) pxCircle(g, p.x, p.y, p.r, GREEN);
-  for (const p of pts) pxCircle(g, p.x, p.y - p.r * 0.35, p.r * 0.5, LIGHT);
-
-  // Yellow belly scales + dark spots
-  pts.forEach((p, i) => {
-    if (i % 3 === 0) pxRect(g, Math.round(p.x), Math.round(p.y + p.r * 0.55), 2, 1, GOLD);
-    if (i % 5 === 2) pxRect(g, Math.round(p.x), Math.round(p.y - 1), 1, 1, DARK);
-  });
-
-  // Golden mane spikes along the upper neck
-  const bob = frame === 0 ? 0 : 1;
-  pts.forEach((p, i) => {
-    if (i > N * 0.62 && i % 3 === 0) {
-      pxRect(g, Math.round(p.x), Math.round(p.y - p.r) - 2 + bob, 1, 3, OUTLINE);
-      pxRect(g, Math.round(p.x), Math.round(p.y - p.r) - 1 + bob, 1, 2, GOLD);
-    }
-  });
-
-  // Head (faces left)
-  const mouth = frame === 0 ? 3 : 2;
-  // outline
-  pxRect(g, 3, 7, 11, 7, OUTLINE); // skull
-  pxRect(g, 0, 8, 6, 6 + mouth, OUTLINE); // snout + jaw
-  // skull + snout
-  pxRect(g, 4, 8, 9, 5, GREEN);
-  pxRect(g, 1, 9, 5, 3, GREEN);
-  pxRect(g, 5, 8, 6, 1, LIGHT);
-  // open mouth
-  pxRect(g, 1, 12, 6, mouth, '#e0405a');
-  // lower jaw
-  pxRect(g, 2, 12 + mouth, 6, 2, GREEN);
-  pxRect(g, 2, 12 + mouth, 6, 1, OUTLINE);
-  // teeth
-  pxRect(g, 1, 12, 1, 1, '#ffffff');
-  pxRect(g, 4, 12, 1, 1, '#ffffff');
-  pxRect(g, 3, 12 + mouth - 1, 1, 1, '#ffffff');
-  // nostril + eye
-  pxRect(g, 2, 9, 1, 1, OUTLINE);
-  pxRect(g, 7, 9, 2, 2, '#f08a24');
-  pxRect(g, 7, 9, 1, 1, OUTLINE);
-  // golden horns / crest at back of head
-  pxRect(g, 10, 4 + bob, 2, 4, OUTLINE);
-  pxRect(g, 10, 5 + bob, 1, 3, GOLD);
-  pxRect(g, 13, 6 + bob, 2, 3, OUTLINE);
-  pxRect(g, 13, 7 + bob, 1, 2, GOLD);
-}
-
 function drawDragonBoss(ctx: Ctx): void {
   ctx.clearRect(0, 0, 128, 64);
-  ctx.imageSmoothingEnabled = false;
-  for (let f = 0; f < 2; f++) {
-    const tmp = document.createElement('canvas');
-    tmp.width = 32;
-    tmp.height = 32;
-    const g = tmp.getContext('2d');
-    if (!g) continue;
-    g.imageSmoothingEnabled = false;
-    paintDragonFrame(g, f);
-    ctx.drawImage(tmp, 0, 0, 32, 32, f * 64, 0, 64, 64);
-  }
-}
+  const frame = (ox: number, wingY: number) => {
+    // huge wings
+    ctx.fillStyle = '#7f1d1d';
+    ctx.beginPath();
+    ctx.moveTo(ox + 30, 30);
+    ctx.lineTo(ox + 58, wingY);
+    ctx.lineTo(ox + 54, 42);
+    ctx.closePath();
+    ctx.fill();
 
+    // body
+    ctx.fillStyle = '#b91c1c';
+    rounded(ctx, ox + 18, 24, 32, 30, 10);
+    ctx.fill();
+
+    // belly armor
+    ctx.fillStyle = '#fbbf24';
+    rounded(ctx, ox + 20, 32, 18, 18, 6);
+    ctx.fill();
+
+    // head & snout
+    ctx.fillStyle = '#dc2626';
+    rounded(ctx, ox + 6, 12, 28, 22, 7);
+    ctx.fill();
+
+    // horns
+    ctx.fillStyle = '#fef3c7';
+    ctx.beginPath();
+    ctx.moveTo(ox + 22, 12);
+    ctx.lineTo(ox + 32, 2);
+    ctx.lineTo(ox + 28, 14);
+    ctx.closePath();
+    ctx.fill();
+
+    // glowing yellow eye
+    ctx.fillStyle = '#fef08a';
+    circle(ctx, ox + 15, 20, 4);
+    ctx.fill();
+    ctx.fillStyle = '#111827';
+    circle(ctx, ox + 14, 20, 1.8);
+    ctx.fill();
+
+    // fangs
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(ox + 8, 32, 3, 4);
+    ctx.fillRect(ox + 15, 32, 3, 4);
+
+    // claws
+    ctx.fillStyle = '#991b1b';
+    rounded(ctx, ox + 18, 52, 10, 8, 3);
+    ctx.fill();
+    rounded(ctx, ox + 36, 52, 10, 8, 3);
+    ctx.fill();
+  };
+  frame(0, 6);
+  frame(64, 16);
+}
 
 function drawVolcanoMan(ctx: Ctx): void {
   ctx.clearRect(0, 0, 128, 64);
@@ -821,6 +782,70 @@ function drawSwordSlash(ctx: Ctx): void {
   ctx.stroke();
   ctx.beginPath();
   ctx.arc(52, 14, 10, -Math.PI * 0.35, Math.PI * 0.35);
+  ctx.stroke();
+}
+
+/** Held sword, drawn pointing right. Hilt on the left, grip at x≈6. */
+function drawSword(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 40, 16);
+  // blade
+  ctx.fillStyle = '#e8f1ff';
+  ctx.beginPath();
+  ctx.moveTo(12, 5);
+  ctx.lineTo(34, 5);
+  ctx.lineTo(39, 8);
+  ctx.lineTo(34, 11);
+  ctx.lineTo(12, 11);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#9fb8d8';
+  ctx.fillRect(12, 8, 22, 3);
+  ctx.strokeStyle = '#2b1c17';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(12.5, 5.5, 21, 5);
+  // golden guard
+  ctx.fillStyle = '#ffd166';
+  ctx.fillRect(9, 2, 4, 12);
+  ctx.strokeRect(9.5, 2.5, 3, 11);
+  // grip + pommel
+  ctx.fillStyle = '#8b4513';
+  ctx.fillRect(3, 6.5, 6, 3);
+  ctx.fillStyle = '#ffd166';
+  circle(ctx, 2.5, 8, 2.2);
+  ctx.fill();
+}
+
+/** Held Gravity Gun, drawn pointing right. */
+function drawGravityGun(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 32, 18);
+  ctx.strokeStyle = '#102a43';
+  ctx.lineWidth = 1.5;
+  // grip
+  ctx.fillStyle = '#3b4a6b';
+  rounded(ctx, 3, 9, 7, 8, 2);
+  ctx.fill();
+  ctx.stroke();
+  // body
+  ctx.fillStyle = '#5c6f9a';
+  rounded(ctx, 2, 3, 20, 9, 3);
+  ctx.fill();
+  ctx.stroke();
+  // energy core
+  ctx.fillStyle = '#64dfdf';
+  circle(ctx, 10, 7.5, 3);
+  ctx.fill();
+  ctx.fillStyle = '#e0ffff';
+  circle(ctx, 9, 6.5, 1.1);
+  ctx.fill();
+  // barrel + glowing muzzle ring
+  ctx.fillStyle = '#7a8cb8';
+  rounded(ctx, 21, 5, 8, 5, 1.5);
+  ctx.fill();
+  ctx.stroke();
+  ctx.strokeStyle = '#64dfdf';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(29, 7.5, 3.5, -Math.PI / 2, Math.PI / 2);
   ctx.stroke();
 }
 
@@ -1076,6 +1101,8 @@ export function createGameTextures(scene: Phaser.Scene): void {
 
   makeCanvas(scene, TEX.topDragon, 36, 36, drawTopDragon);
   makeCanvas(scene, TEX.swordSlash, 72, 28, drawSwordSlash);
+  makeCanvas(scene, TEX.sword, 40, 16, drawSword);
+  makeCanvas(scene, TEX.gravityGun, 32, 18, drawGravityGun);
   makeCanvas(scene, TEX.rocket, 48, 64, drawRocket);
   makeCanvas(scene, TEX.fireball, 16, 16, drawFireball);
   makeCanvas(scene, TEX.volcanoBall, 20, 20, drawVolcanoBall);
